@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Save to readlatr",
+  "version": "1.0",
+  "description": "Save articles to your self-hosted readlatr app",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Save to readlatr",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

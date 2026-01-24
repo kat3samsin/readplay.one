@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="readlatr">
+  <title>readlatr</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <script>
+    // Prevent flash of wrong theme
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme && savedTheme !== 'default') {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <!-- Mobile header -->
+    <header class="mobile-header">
+      <a href="/" class="logo-link">
+        <img src="/icon.svg" alt="" class="logo-icon">
+        <span class="logo-text">read<span class="logo-accent">latr</span></span>
+      </a>
+      <button class="menu-toggle" id="menu-toggle" aria-label="Toggle menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Backdrop for mobile sidebar -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <a href="/" class="logo-link">
+        <img src="/icon.svg" alt="" class="logo-icon">
+        <span class="logo-text">read<span class="logo-accent">latr</span></span>
+      </a>
+
+      <div class="add-url">
+        <input type="text" id="url-input" placeholder="Paste URL to save...">
+        <button id="save-btn">Save</button>
+      </div>
+
+      <nav class="folders">
+        <h3>folders</h3>
+        <ul id="folder-list"></ul>
+        <button id="new-folder-btn" class="text-btn">+ new folder</button>
+      </nav>
+
+      <div class="actions">
+        <a href="/highlights.html" class="secondary-btn" style="text-align: center; display: block;">view highlights</a>
+        <button id="digest-epub-btn" class="secondary-btn">download digest</button>
+        <button id="digest-kindle-btn" class="secondary-btn">send to kindle</button>
+      </div>
+
+      <div class="bookmarklet-section">
+        <h3>bookmarklet</h3>
+        <p>drag this to your bookmarks bar:</p>
+        <a id="bookmarklet-link" href="#" class="bookmarklet">save to readlatr</a>
+      </div>
+
+      <div class="theme-picker">
+        <button id="theme-toggle" class="theme-toggle-btn" aria-label="Change theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <circle cx="12" cy="12" r="4"/>
+            <line x1="21.17" y1="8" x2="12" y2="8"/>
+            <line x1="3.95" y1="6.06" x2="8.54" y2="14"/>
+            <line x1="10.88" y1="21.94" x2="15.46" y2="14"/>
+          </svg>
+        </button>
+        <div id="theme-menu" class="theme-menu hidden">
+          <button data-theme="default">Cloud Dancer</button>
+          <button data-theme="claude-code">Claude Code</button>
+          <button data-theme="one-dark">One Dark Pro</button>
+          <button data-theme="dracula">Dracula</button>
+          <button data-theme="github-dark">GitHub Dark</button>
+          <button data-theme="monokai">Monokai</button>
+          <button data-theme="nord">Nord</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="list-header">
+        <div class="filters">
+          <button class="filter-btn active" data-filter="all">all</button>
+          <button class="filter-btn" data-filter="unread">unread</button>
+        </div>
+        <input type="search" id="search-input" placeholder="Search articles...">
+      </header>
+
+      <div id="article-list" class="article-list"></div>
+    </main>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-content">
+      <h3 id="modal-title"></h3>
+      <div id="modal-body"></div>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="secondary-btn">Cancel</button>
+        <button id="modal-confirm" class="secondary-btn" style="background: var(--color-accent); color: var(--color-bg); border-color: var(--color-accent);">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js')
+        .then(() => console.log('SW registered'))
+        .catch((err) => console.error('SW registration failed:', err));
+    }
+  </script>
+</body>
+</html>

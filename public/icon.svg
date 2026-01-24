@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Background -->
+  <rect width="512" height="512" fill="#f0ede6" rx="80"/>
+  <!-- Stack of papers -->
+  <g transform="translate(130, 110)" fill="none" stroke="#2d3436" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Bottom layer -->
+    <path d="M20 200 L126 260 L232 200 L126 140 Z"/>
+    <!-- Middle layer -->
+    <path d="M20 145 L126 205 L232 145 L126 85 Z"/>
+    <!-- Top layer -->
+    <path d="M20 90 L126 150 L232 90 L126 30 Z"/>
+    <!-- Curved arrow -->
+    <path d="M195 15 Q245 -15 270 30"/>
+    <path d="M250 5 L270 30 L245 50"/>
+  </g>
+</svg>

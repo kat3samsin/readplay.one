@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 44" fill="currentColor">
+  <!-- Stack of papers icon -->
+  <g transform="translate(2, 6)">
+    <!-- Bottom layer -->
+    <path d="M4 26 L18 33 L32 26 L18 19 Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Middle layer -->
+    <path d="M4 19 L18 26 L32 19 L18 12 Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Top layer -->
+    <path d="M4 12 L18 19 L32 12 L18 5 Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Curved arrow -->
+    <path d="M26 2 Q34 -2 38 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M35 1 L38 4 L35 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Text: read + stylized l + atr -->
+  <text x="48" y="31" font-family="'JetBrains Mono', Menlo, Monaco, Consolas, monospace" font-size="24" font-weight="600" letter-spacing="-0.5">read</text>
+  <!-- Stylized 7-shaped L -->
+  <path d="M112 10 L120 10 L120 31" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="124" y="31" font-family="'JetBrains Mono', Menlo, Monaco, Consolas, monospace" font-size="24" font-weight="600" letter-spacing="-0.5">atr</text>
+</svg>

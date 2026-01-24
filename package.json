@@ -1,0 +1,39 @@
+{
+  "name": "readlatr",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch & node --watch dist/index.js",
+    "dev:ts": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Self-hosted read-later app with Obsidian-compatible markdown storage",
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "epub-gen-memory": "^1.1.2",
+    "express": "^5.2.1",
+    "gray-matter": "^4.0.3",
+    "jsdom": "^27.4.0",
+    "nodemailer": "^7.0.12",
+    "slugify": "^1.6.6",
+    "turndown": "^7.2.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsdom": "^21.1.7",
+    "@types/node": "^22.10.0",
+    "@types/nodemailer": "^6.4.17",
+    "@types/turndown": "^5.0.5",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

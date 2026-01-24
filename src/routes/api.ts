@@ -1,0 +1,245 @@
+import { Router, Request, Response } from 'express';
+import type { Router as RouterType } from 'express';
+import { extractFromUrl, extractFromHtml } from '../services/extractor.js';
+import { htmlToMarkdown } from '../services/markdown.js';
+import {
+  saveArticle,
+  listArticles,
+  getArticle,
+  updateArticle,
+  deleteArticle,
+  getFolders,
+  createFolder
+} from '../services/storage.js';
+import { generateEpub, generateDigestEpub } from '../services/epub.js';
+import { sendToKindle } from '../services/kindle.js';
+import { generateBookmarklet } from '../utils/bookmarklet.js';
+
+const router: RouterType = Router();
+
+// Save article (URL or raw HTML)
+router.post('/articles', async (req: Request, res: Response) => {
+  try {
+    const { url, html, title } = req.body;
+
+    let article;
+    if (html) {
+      // Bookmarklet sent raw HTML
+      article = extractFromHtml(html, url);
+    } else if (url) {
+      // Just a URL, fetch it
+      article = await extractFromUrl(url);
+    } else {
+      res.status(400).json({ error: 'URL or HTML required' });
+      return;
+    }
+
+    // Convert HTML content to markdown
+    article.content = htmlToMarkdown(article.content);
+
+    const result = await saveArticle(article);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('Save article error:', err);
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// List all articles
+router.get('/articles', async (req: Request, res: Response) => {
+  try {
+    const folder = req.query.folder;
+    const folderStr = typeof folder === 'string' ? folder : null;
+    const articles = await listArticles(folderStr);
+    res.json(articles);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Get single article
+router.get('/articles/:slug', async (req: Request<{ slug: string }>, res: Response) => {
+  try {
+    const article = await getArticle(req.params.slug);
+    if (!article) {
+      res.status(404).json({ error: 'Article not found' });
+      return;
+    }
+    res.json(article);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Update article
+router.patch('/articles/:slug', async (req: Request<{ slug: string }>, res: Response) => {
+  try {
+    const result = await updateArticle(req.params.slug, req.body);
+    if (!result) {
+      res.status(404).json({ error: 'Article not found' });
+      return;
+    }
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Delete article
+router.delete('/articles/:slug', async (req: Request<{ slug: string }>, res: Response) => {
+  try {
+    const deleted = await deleteArticle(req.params.slug);
+    if (!deleted) {
+      res.status(404).json({ error: 'Article not found' });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Download article as EPUB
+router.get('/articles/:slug/epub', async (req: Request<{ slug: string }>, res: Response) => {
+  try {
+    const article = await getArticle(req.params.slug);
+    if (!article) {
+      res.status(404).json({ error: 'Article not found' });
+      return;
+    }
+
+    // Convert markdown back to HTML for EPUB
+    const htmlContent = `<div>${article.content.replace(/\n/g, '<br>')}</div>`;
+    const epubBuffer = await generateEpub({ ...article, content: htmlContent });
+
+    res.set({
+      'Content-Type': 'application/epub+zip',
+      'Content-Disposition': `attachment; filename="${article.slug}.epub"`
+    });
+    res.send(epubBuffer);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Send article to Kindle
+router.post('/articles/:slug/kindle', async (req: Request<{ slug: string }>, res: Response) => {
+  try {
+    const article = await getArticle(req.params.slug);
+    if (!article) {
+      res.status(404).json({ error: 'Article not found' });
+      return;
+    }
+
+    const htmlContent = `<div>${article.content.replace(/\n/g, '<br>')}</div>`;
+    const epubBuffer = await generateEpub({ ...article, content: htmlContent });
+    await sendToKindle(epubBuffer, `${article.slug}.epub`);
+
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Download digest EPUB (all unread articles)
+router.get('/digest/epub', async (req: Request, res: Response) => {
+  try {
+    const articles = await listArticles();
+    const unread = articles.filter(a => !a.read);
+
+    if (unread.length === 0) {
+      res.status(400).json({ error: 'No unread articles' });
+      return;
+    }
+
+    // Get full content for each
+    const fullArticles = await Promise.all(
+      unread.map(a => getArticle(a.slug))
+    );
+
+    // Convert markdown to HTML
+    const htmlArticles = fullArticles
+      .filter((a): a is NonNullable<typeof a> => a !== null)
+      .map(a => ({
+        ...a,
+        content: `<div>${a.content.replace(/\n/g, '<br>')}</div>`
+      }));
+
+    const epubBuffer = await generateDigestEpub(htmlArticles);
+
+    const today = new Date().toISOString().split('T')[0];
+    res.set({
+      'Content-Type': 'application/epub+zip',
+      'Content-Disposition': `attachment; filename="digest-${today}.epub"`
+    });
+    res.send(epubBuffer);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Send digest to Kindle
+router.post('/digest/kindle', async (req: Request, res: Response) => {
+  try {
+    const articles = await listArticles();
+    const unread = articles.filter(a => !a.read);
+
+    if (unread.length === 0) {
+      res.status(400).json({ error: 'No unread articles' });
+      return;
+    }
+
+    const fullArticles = await Promise.all(
+      unread.map(a => getArticle(a.slug))
+    );
+
+    const htmlArticles = fullArticles
+      .filter((a): a is NonNullable<typeof a> => a !== null)
+      .map(a => ({
+        ...a,
+        content: `<div>${a.content.replace(/\n/g, '<br>')}</div>`
+      }));
+
+    const epubBuffer = await generateDigestEpub(htmlArticles);
+    const today = new Date().toISOString().split('T')[0];
+    await sendToKindle(epubBuffer, `digest-${today}.epub`);
+
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// List folders
+router.get('/folders', async (req: Request, res: Response) => {
+  try {
+    const folders = await getFolders();
+    res.json(folders);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Create folder
+router.post('/folders', async (req: Request, res: Response) => {
+  try {
+    const { name } = req.body;
+    if (!name) {
+      res.status(400).json({ error: 'Folder name required' });
+      return;
+    }
+    const folder = await createFolder(name);
+    res.json({ success: true, folder });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Get bookmarklet code
+router.get('/bookmarklet', (req: Request, res: Response) => {
+  const serverUrl = `${req.protocol}://${req.get('host')}`;
+  const code = generateBookmarklet(serverUrl);
+  res.json({ bookmarklet: code, serverUrl });
+});
+
+export default router;

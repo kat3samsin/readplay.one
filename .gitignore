@@ -1,0 +1,4 @@
+node_modules/
+reading-list/
+.env
+dist/

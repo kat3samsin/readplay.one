@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="readlatr">
+  <title>All Highlights</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <script>
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme && savedTheme !== 'default') {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo">Highlights</div>
+      <a href="/" class="back-link">&larr; Back to Articles</a>
+    </aside>
+
+    <main class="content">
+      <div class="list-header">
+        <h2 id="highlights-count">All Highlights</h2>
+      </div>
+
+      <div id="highlights-container" class="highlights-page-list">
+        <div class="loading">Loading highlights...</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    async function loadHighlights() {
+      const container = document.getElementById('highlights-container');
+      const countEl = document.getElementById('highlights-count');
+
+      // Get all articles first
+      const res = await fetch('/api/articles');
+      const articles = await res.json();
+
+      // Collect highlights from localStorage
+      const allHighlights = [];
+
+      for (const article of articles) {
+        const stored = localStorage.getItem(`highlights-${article.slug}`);
+        if (stored) {
+          const highlights = JSON.parse(stored);
+          highlights.forEach(h => {
+            allHighlights.push({
+              ...h,
+              articleTitle: article.title,
+              articleSlug: article.slug,
+              articleUrl: article.url
+            });
+          });
+        }
+      }
+
+      // Sort by date, newest first
+      allHighlights.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      countEl.textContent = `All Highlights (${allHighlights.length})`;
+
+      if (allHighlights.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>No highlights yet</h3>
+            <p>Select text while reading articles to create highlights.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Group by article
+      const byArticle = {};
+      allHighlights.forEach(h => {
+        if (!byArticle[h.articleSlug]) {
+          byArticle[h.articleSlug] = {
+            title: h.articleTitle,
+            slug: h.articleSlug,
+            highlights: []
+          };
+        }
+        byArticle[h.articleSlug].highlights.push(h);
+      });
+
+      container.innerHTML = Object.values(byArticle).map(article => `
+        <div class="highlight-article-group">
+          <h3 class="highlight-article-title">
+            <a href="/reader.html?slug=${article.slug}">${article.title}</a>
+          </h3>
+          <div class="highlight-items">
+            ${article.highlights.map(h => `
+              <div class="highlight-page-item">
+                <blockquote class="highlight-quote">${escapeHtml(h.text)}</blockquote>
+                <div class="highlight-date">${new Date(h.createdAt).toLocaleDateString()}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    loadHighlights();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js');
+    }
+  </script>
+</body>
+</html>
