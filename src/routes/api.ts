@@ -9,7 +9,8 @@ import {
   updateArticle,
   deleteArticle,
   getFolders,
-  createFolder
+  createFolder,
+  findArticleByUrl
 } from '../services/storage.js';
 import { generateEpub, generateDigestEpub } from '../services/epub.js';
 import { sendToKindle } from '../services/kindle.js';
@@ -20,18 +21,37 @@ const router: RouterType = Router();
 // Save article (URL or raw HTML)
 router.post('/articles', async (req: Request, res: Response) => {
   try {
-    const { url, html, title } = req.body;
+    const { url, html, title, force } = req.body;
+
+    if (!url && !html) {
+      res.status(400).json({ error: 'URL or HTML required' });
+      return;
+    }
+
+    // Check for duplicate URL (unless force=true to override)
+    if (url && !force) {
+      const existing = await findArticleByUrl(url);
+      if (existing) {
+        res.status(409).json({
+          error: 'Article already exists',
+          existing: {
+            slug: existing.slug,
+            title: existing.title,
+            folder: existing.folder,
+            saved: existing.saved
+          }
+        });
+        return;
+      }
+    }
 
     let article;
     if (html) {
       // Bookmarklet sent raw HTML
       article = extractFromHtml(html, url);
-    } else if (url) {
+    } else {
       // Just a URL, fetch it
       article = await extractFromUrl(url);
-    } else {
-      res.status(400).json({ error: 'URL or HTML required' });
-      return;
     }
 
     // Convert HTML content to markdown
@@ -94,6 +114,46 @@ router.delete('/articles/:slug', async (req: Request<{ slug: string }>, res: Res
       return;
     }
     res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Bulk operations on articles
+router.post('/articles/bulk', async (req: Request, res: Response) => {
+  try {
+    const { slugs, action, folder } = req.body;
+
+    if (!slugs || !Array.isArray(slugs) || slugs.length === 0) {
+      res.status(400).json({ error: 'No articles selected' });
+      return;
+    }
+
+    if (!action) {
+      res.status(400).json({ error: 'Action required' });
+      return;
+    }
+
+    const results = { success: 0, failed: 0 };
+
+    for (const slug of slugs) {
+      try {
+        if (action === 'delete') {
+          await deleteArticle(slug);
+          results.success++;
+        } else if (action === 'archive') {
+          await updateArticle(slug, { folder: 'read', read: true });
+          results.success++;
+        } else if (action === 'move' && folder) {
+          await updateArticle(slug, { folder });
+          results.success++;
+        }
+      } catch {
+        results.failed++;
+      }
+    }
+
+    res.json({ success: true, processed: results.success, failed: results.failed });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

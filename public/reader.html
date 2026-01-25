@@ -9,6 +9,7 @@
   <title>Reading...</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <script>
     // Prevent flash of wrong theme
@@ -43,14 +44,14 @@
           </div>
           <div class="options-row">
             <label>Font</label>
-            <select id="font-family-select" class="font-family-select" title="Choose font">
-              <option value="mono">JetBrains Mono</option>
-              <option value="serif">Serif</option>
-              <option value="sans">Sans-serif</option>
-            </select>
+            <div class="font-family-picker" id="font-family-picker">
+              <button class="font-family-option" data-font="mono" title="JetBrains Mono">Mono</button>
+              <button class="font-family-option" data-font="serif" title="Merriweather">Serif</button>
+              <button class="font-family-option" data-font="sans" title="Inter">Sans</button>
+            </div>
           </div>
           <div class="options-row">
-            <label>Width</label>
+            <label>Line Length</label>
             <div class="font-size-controls">
               <button id="width-decrease" class="font-control-btn" aria-label="Narrower">-</button>
               <span id="width-label" class="font-size-label">M</span>
@@ -63,55 +64,6 @@
               <button id="spacing-decrease" class="font-control-btn" aria-label="Less spacing">-</button>
               <span id="spacing-label" class="font-size-label">M</span>
               <button id="spacing-increase" class="font-control-btn" aria-label="More spacing">+</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Listen Options Popover -->
-      <div class="reading-options-wrapper" style="position: relative;">
-        <button id="listen-options-toggle" class="reading-options-btn" aria-label="Listen options">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-          </svg>
-          <span>Listen</span>
-        </button>
-        <div id="listen-options-menu" class="reading-options-menu hidden">
-          <div class="options-row tts-playback-row">
-            <button id="tts-play" class="secondary-btn tts-btn" aria-label="Listen to article">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                <polygon points="5 3 19 12 5 21 5 3"/>
-              </svg>
-              <span>Play</span>
-            </button>
-            <button id="tts-pause" class="secondary-btn tts-btn hidden" aria-label="Pause reading">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                <rect x="6" y="4" width="4" height="16"/>
-                <rect x="14" y="4" width="4" height="16"/>
-              </svg>
-              <span>Pause</span>
-            </button>
-            <button id="tts-stop" class="secondary-btn tts-btn hidden" aria-label="Stop reading">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                <rect x="4" y="4" width="16" height="16"/>
-              </svg>
-              <span>Stop</span>
-            </button>
-          </div>
-          <div class="options-row">
-            <label>Voice</label>
-            <select id="tts-voice" class="tts-select-full" title="Voice">
-              <option value="">Select voice...</option>
-            </select>
-          </div>
-          <div class="options-row">
-            <label>Speed</label>
-            <div class="font-size-controls">
-              <button id="tts-rate-decrease" class="font-control-btn" aria-label="Slower">-</button>
-              <span id="tts-rate-label" class="font-size-label">1x</span>
-              <button id="tts-rate-increase" class="font-control-btn" aria-label="Faster">+</button>
             </div>
           </div>
         </div>
@@ -168,6 +120,7 @@
         <h1 id="article-title"></h1>
         <div class="article-meta">
           <span id="article-author"></span>
+          <span id="article-date"></span>
           <a id="article-url" href="#" target="_blank">Original</a>
           <span id="article-stats"></span>
         </div>
@@ -190,6 +143,43 @@
         <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
       </svg>
     </button>
+  </div>
+
+  <!-- Docked Audio Player -->
+  <div id="audio-player-bar" class="audio-player-bar">
+    <div class="audio-player-content">
+      <div class="audio-player-controls">
+        <button id="audio-play" class="audio-btn" aria-label="Play">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+        </button>
+        <button id="audio-pause" class="audio-btn hidden" aria-label="Pause">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <rect x="6" y="4" width="4" height="16"/>
+            <rect x="14" y="4" width="4" height="16"/>
+          </svg>
+        </button>
+        <button id="audio-stop" class="audio-btn" aria-label="Stop">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <rect x="4" y="4" width="16" height="16"/>
+          </svg>
+        </button>
+      </div>
+      <div class="audio-player-info">
+        <span id="audio-status">Ready</span>
+      </div>
+      <div class="audio-player-settings">
+        <select id="audio-voice" class="audio-select" title="Voice">
+          <option value="">Select voice...</option>
+        </select>
+        <div class="audio-speed">
+          <button id="audio-slower" class="audio-speed-btn" aria-label="Slower">-</button>
+          <span id="audio-speed-label">1x</span>
+          <button id="audio-faster" class="audio-speed-btn" aria-label="Faster">+</button>
+        </div>
+      </div>
+      </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>

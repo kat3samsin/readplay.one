@@ -4,10 +4,21 @@ let folders = [];
 let currentFolder = null;
 let currentFilter = 'all';
 let searchQuery = '';
+let selectedArticles = new Set();
 
 // Keep lowercase for branding
 function capitalize(str) {
   return str;
+}
+
+// Display names for folders (storage names unchanged for Obsidian compatibility)
+function getFolderDisplayName(folder) {
+  const displayNames = {
+    'inbox': 'Inbox',
+    'read': 'Archive',
+    'later pile': 'Later Pile'
+  };
+  return displayNames[folder] || folder.charAt(0).toUpperCase() + folder.slice(1);
 }
 
 // DOM elements
@@ -52,12 +63,18 @@ async function loadBookmarklet() {
   bookmarkletLink.href = data.bookmarklet;
 }
 
-async function saveArticle(url) {
+async function saveArticle(url, force = false) {
   const res = await fetch('/api/articles', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url })
+    body: JSON.stringify({ url, force })
   });
+
+  if (res.status === 409) {
+    // Duplicate article
+    const data = await res.json();
+    return { duplicate: true, existing: data.existing };
+  }
 
   if (!res.ok) {
     const err = await res.json();
@@ -104,12 +121,12 @@ function renderFolders() {
 
   folderList.innerHTML = `
     <li class="${!currentFolder ? 'active' : ''}" data-folder="">
-      <span>all</span>
+      <span>All</span>
       <span class="count">${allCount}</span>
     </li>
     ${folders.map(f => `
       <li class="${currentFolder === f ? 'active' : ''}" data-folder="${f}">
-        <span>${capitalize(f)}</span>
+        <span>${getFolderDisplayName(f)}</span>
         <span class="count">${counts[f] || 0}</span>
       </li>
     `).join('')}
@@ -164,23 +181,84 @@ function renderArticles() {
     const domain = new URL(a.url).hostname.replace('www.', '');
     const readTime = Math.ceil(a.word_count / 200);
 
+    // Use P2 favicon for WordPress.com P2 posts
+    const isP2 = domain.endsWith('.wordpress.com') || domain === 'wordpress.com' || domain.includes('p2');
+    const faviconUrl = isP2
+      ? 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMDAwIi8+PHRleHQgeD0iMTYiIHk9IjIyIiBmb250LWZhbWlseT0ic3lzdGVtLXVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5QMjwvdGV4dD48L3N2Zz4='
+      : `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
+
+    const isSelected = selectedArticles.has(a.slug);
     return `
-      <a href="/reader.html?slug=${a.slug}" class="article-card ${a.read ? 'read' : ''}">
+      <div class="article-card ${a.read ? 'read' : ''} ${isSelected ? 'selected' : ''}" data-slug="${a.slug}">
+        <input type="checkbox" class="article-checkbox" data-slug="${a.slug}" ${isSelected ? 'checked' : ''}>
+        <img class="article-favicon" src="${faviconUrl}" alt="" width="16" height="16" onerror="this.style.display='none'">
+        <a href="/reader.html?slug=${a.slug}" class="article-info-link">
         <div class="article-info">
           <h3>${escapeHtml(a.title)}</h3>
           <div class="article-meta">
             <span>${domain}</span>
             ${a.author ? `<span>${escapeHtml(a.author)}</span>` : ''}
             <span>${readTime} min read</span>
-            <span>${capitalize(a.folder)}</span>
+            <span>${getFolderDisplayName(a.folder)}</span>
           </div>
         </div>
+        </a>
         <div class="article-actions">
-          <button class="icon-btn delete-btn" data-slug="${a.slug}" title="Delete">X</button>
+          <button class="icon-btn archive-btn" data-slug="${a.slug}" data-folder="${a.folder}" title="Archive">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="21 8 21 21 3 21 3 8"/>
+              <rect x="1" y="3" width="22" height="5"/>
+              <line x1="10" y1="12" x2="14" y2="12"/>
+            </svg>
+          </button>
+          <button class="icon-btn delete-btn" data-slug="${a.slug}" title="Delete">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              <line x1="10" y1="11" x2="10" y2="17"/>
+              <line x1="14" y1="11" x2="14" y2="17"/>
+            </svg>
+          </button>
         </div>
-      </a>
+      </div>
     `;
   }).join('');
+
+  // Add checkbox handlers
+  articleList.querySelectorAll('.article-checkbox').forEach(checkbox => {
+    checkbox.addEventListener('change', (e) => {
+      e.stopPropagation();
+      const slug = checkbox.dataset.slug;
+      const card = checkbox.closest('.article-card');
+      if (checkbox.checked) {
+        selectedArticles.add(slug);
+        card?.classList.add('selected');
+      } else {
+        selectedArticles.delete(slug);
+        card?.classList.remove('selected');
+      }
+      updateBulkActions();
+    });
+
+    checkbox.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+  });
+
+  // Add archive handlers
+  articleList.querySelectorAll('.archive-btn').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const slug = btn.dataset.slug;
+      const currentFolder = btn.dataset.folder;
+      // Toggle between inbox and read (archive)
+      const newFolder = currentFolder === 'read' ? 'inbox' : 'read';
+      await moveArticle(slug, newFolder);
+      await loadArticles();
+      render();
+    });
+  });
 
   // Add delete handlers
   articleList.querySelectorAll('.delete-btn').forEach(btn => {
@@ -197,6 +275,48 @@ function renderArticles() {
   });
 }
 
+// Bulk actions
+function updateBulkActions() {
+  const bulkActions = document.getElementById('bulk-actions');
+  const bulkCount = document.getElementById('bulk-count');
+
+  if (selectedArticles.size > 0) {
+    bulkActions?.classList.remove('hidden');
+    if (bulkCount) {
+      bulkCount.textContent = `${selectedArticles.size} selected`;
+    }
+  } else {
+    bulkActions?.classList.add('hidden');
+  }
+}
+
+function clearSelection() {
+  selectedArticles.clear();
+  updateBulkActions();
+  render();
+}
+
+async function bulkAction(action) {
+  if (selectedArticles.size === 0) return;
+
+  const slugs = Array.from(selectedArticles);
+
+  try {
+    await fetch('/api/articles/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slugs, action })
+    });
+
+    selectedArticles.clear();
+    await loadArticles();
+    render();
+    updateBulkActions();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
 // Event listeners
 function setupEventListeners() {
   // Save URL
@@ -208,7 +328,28 @@ function setupEventListeners() {
     saveBtn.classList.add('loading');
 
     try {
-      await saveArticle(url);
+      const result = await saveArticle(url);
+
+      if (result.duplicate) {
+        // Show duplicate dialog
+        const existing = result.existing;
+        const savedDate = new Date(existing.saved).toLocaleDateString();
+        const action = confirm(
+          `This article was already saved on ${savedDate}.\n\n` +
+          `"${existing.title}"\n\n` +
+          `Click OK to view the existing article, or Cancel to save a new copy.`
+        );
+
+        if (action) {
+          // Go to existing article
+          window.location.href = `/reader.html?slug=${existing.slug}`;
+          return;
+        } else {
+          // Force save a new copy
+          await saveArticle(url, true);
+        }
+      }
+
       urlInput.value = '';
       await loadArticles();
       render();
@@ -278,6 +419,21 @@ function setupEventListeners() {
 
   // Modal
   modalCancel.addEventListener('click', hideModal);
+
+  // Bulk actions
+  document.getElementById('bulk-archive')?.addEventListener('click', () => {
+    if (confirm(`Archive ${selectedArticles.size} article(s)?`)) {
+      bulkAction('archive');
+    }
+  });
+
+  document.getElementById('bulk-delete')?.addEventListener('click', () => {
+    if (confirm(`Delete ${selectedArticles.size} article(s)?`)) {
+      bulkAction('delete');
+    }
+  });
+
+  document.getElementById('bulk-cancel')?.addEventListener('click', clearSelection);
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {

@@ -7,9 +7,20 @@ function capitalize(str) {
   return str;
 }
 
+// Display names for folders (storage names unchanged for Obsidian compatibility)
+function getFolderDisplayName(folder) {
+  const displayNames = {
+    'inbox': 'Inbox',
+    'read': 'Archive',
+    'later pile': 'Later Pile'
+  };
+  return displayNames[folder] || folder.charAt(0).toUpperCase() + folder.slice(1);
+}
+
 // DOM elements
 const titleEl = document.getElementById('article-title');
 const authorEl = document.getElementById('article-author');
+const dateEl = document.getElementById('article-date');
 const urlEl = document.getElementById('article-url');
 const statsEl = document.getElementById('article-stats');
 const contentEl = document.getElementById('article-content');
@@ -56,7 +67,7 @@ async function loadFolders() {
   moveFolder.innerHTML = `
     <option value="">Move to...</option>
     ${folders.map(f => `
-      <option value="${f}" ${article.folder === f ? 'selected' : ''}>${capitalize(f)}</option>
+      <option value="${f}" ${article.folder === f ? 'selected' : ''}>${getFolderDisplayName(f)}</option>
     `).join('')}
   `;
 }
@@ -74,6 +85,17 @@ function renderArticle() {
   document.title = article.title;
   titleEl.textContent = article.title;
   authorEl.textContent = article.author || '';
+
+  // Format saved date
+  if (article.saved) {
+    const date = new Date(article.saved);
+    dateEl.textContent = date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
+  }
+
   urlEl.href = article.url;
   urlEl.textContent = new URL(article.url).hostname.replace('www.', '');
 
@@ -285,8 +307,13 @@ function setFontFamily(family) {
   contentEl.classList.remove('font-mono', 'font-serif', 'font-sans');
   contentEl.classList.add(`font-${family}`);
 
-  const select = document.getElementById('font-family-select');
-  if (select) select.value = family;
+  // Update font picker buttons
+  const picker = document.getElementById('font-family-picker');
+  if (picker) {
+    picker.querySelectorAll('.font-family-option').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.font === family);
+    });
+  }
 
   localStorage.setItem('reader-font-family', family);
 }
@@ -417,10 +444,12 @@ function setupEventListeners() {
     if (index < sizes.length - 1) setFontSize(sizes[index + 1]);
   });
 
-  // Font family selector
-  const fontFamilySelect = document.getElementById('font-family-select');
-  fontFamilySelect?.addEventListener('change', (e) => {
-    setFontFamily(e.target.value);
+  // Font family picker buttons
+  const fontFamilyPicker = document.getElementById('font-family-picker');
+  fontFamilyPicker?.querySelectorAll('.font-family-option').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setFontFamily(btn.dataset.font);
+    });
   });
 
   // Width controls
@@ -486,6 +515,7 @@ function setupEventListeners() {
       deleteBtn.classList.remove('hidden');
     }
     markReadBtn.textContent = article.read ? 'Mark Unread' : 'Mark Read';
+    markReadBtn.classList.remove('highlight-action');
   });
 
   // EPUB download
@@ -535,12 +565,7 @@ function setupEventListeners() {
     }
   });
 
-  // Also stop on visibility change (tab switch)
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && ttsPlaying) {
-      stopTTS();
-    }
-  });
+  // Note: TTS continues when switching tabs, only stops on navigation away
 }
 
 // Progress tracking
@@ -549,6 +574,11 @@ function updateProgress() {
   const docHeight = document.documentElement.scrollHeight - window.innerHeight;
   const progress = (scrollTop / docHeight) * 100;
   progressEl.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+
+  // Highlight Mark Read button when user reaches bottom (95%+)
+  if (progress >= 95 && !article.read) {
+    markReadBtn.classList.add('highlight-action');
+  }
 }
 
 // Theme picker
@@ -601,40 +631,26 @@ function setupThemePicker() {
   updateActiveButton();
 }
 
-// Reading Options Popovers (Text and Listen)
+// Reading Options Popover (Text)
 function setupReadingOptions() {
   const textToggle = document.getElementById('text-options-toggle');
   const textMenu = document.getElementById('text-options-menu');
-  const listenToggle = document.getElementById('listen-options-toggle');
-  const listenMenu = document.getElementById('listen-options-menu');
 
-  function closeAllMenus() {
+  function closeMenu() {
     textMenu?.classList.add('hidden');
-    listenMenu?.classList.add('hidden');
   }
 
   textToggle?.addEventListener('click', (e) => {
     e.stopPropagation();
-    listenMenu?.classList.add('hidden');
     textMenu?.classList.toggle('hidden');
   });
 
-  listenToggle?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    textMenu?.classList.add('hidden');
-    listenMenu?.classList.toggle('hidden');
-  });
-
-  // Prevent clicks inside menus from closing them
+  // Prevent clicks inside menu from closing it
   textMenu?.addEventListener('click', (e) => {
     e.stopPropagation();
   });
 
-  listenMenu?.addEventListener('click', (e) => {
-    e.stopPropagation();
-  });
-
-  document.addEventListener('click', closeAllMenus);
+  document.addEventListener('click', closeMenu);
 }
 
 // TTS (Text-to-Speech)
@@ -643,16 +659,18 @@ let ttsPlaying = false;
 let ttsPaused = false;
 
 function setupTTS() {
-  const playBtn = document.getElementById('tts-play');
-  const pauseBtn = document.getElementById('tts-pause');
-  const stopBtn = document.getElementById('tts-stop');
-  const voiceSelect = document.getElementById('tts-voice');
-  const rateDecrease = document.getElementById('tts-rate-decrease');
-  const rateIncrease = document.getElementById('tts-rate-increase');
-  const rateLabel = document.getElementById('tts-rate-label');
+  // Docked player controls
+  const audioPlay = document.getElementById('audio-play');
+  const audioPause = document.getElementById('audio-pause');
+  const audioStop = document.getElementById('audio-stop');
+  const audioVoice = document.getElementById('audio-voice');
+  const audioSlower = document.getElementById('audio-slower');
+  const audioFaster = document.getElementById('audio-faster');
+  const audioSpeedLabel = document.getElementById('audio-speed-label');
+  const audioStatus = document.getElementById('audio-status');
 
-  if (!playBtn || !('speechSynthesis' in window)) {
-    document.querySelector('.tts-controls')?.classList.add('hidden');
+  if (!('speechSynthesis' in window)) {
+    document.getElementById('audio-player-bar')?.classList.add('hidden');
     return;
   }
 
@@ -661,15 +679,19 @@ function setupTTS() {
     const voices = speechSynthesis.getVoices();
     const englishVoices = voices.filter(v => v.lang.startsWith('en'));
 
-    voiceSelect.innerHTML = '<option value="">Select voice...</option>' +
+    const optionsHtml = '<option value="">Select voice...</option>' +
       englishVoices.map((v, i) => {
         const label = v.name.replace('Microsoft ', '').replace(' Online (Natural)', '');
         return `<option value="${i}" ${v.default ? 'selected' : ''}>${label}</option>`;
       }).join('');
 
+    if (audioVoice) audioVoice.innerHTML = optionsHtml;
+
     // Restore saved voice
     const savedVoice = localStorage.getItem('tts-voice');
-    if (savedVoice) voiceSelect.value = savedVoice;
+    if (savedVoice && audioVoice) {
+      audioVoice.value = savedVoice;
+    }
   }
 
   // Voices may load async
@@ -683,7 +705,7 @@ function setupTTS() {
 
   function updateRateDisplay() {
     const rate = rates[currentRateIndex];
-    rateLabel.textContent = rate + 'x';
+    if (audioSpeedLabel) audioSpeedLabel.textContent = rate + 'x';
     localStorage.setItem('tts-rate', rate.toString());
   }
 
@@ -695,46 +717,63 @@ function setupTTS() {
     if (ttsPlaying && !ttsPaused) {
       speechSynthesis.cancel();
       startTTS();
-      playBtn.classList.add('hidden');
-      pauseBtn?.classList.remove('hidden');
-      stopBtn?.classList.remove('hidden');
+      updatePlayerState('playing');
     }
   }
 
   updateRateDisplay();
-  rateDecrease?.addEventListener('click', () => changeRate(-1));
-  rateIncrease?.addEventListener('click', () => changeRate(1));
+  audioSlower?.addEventListener('click', () => changeRate(-1));
+  audioFaster?.addEventListener('click', () => changeRate(1));
 
   // Voice selection
-  voiceSelect.addEventListener('change', () => {
-    localStorage.setItem('tts-voice', voiceSelect.value);
+  audioVoice?.addEventListener('change', (e) => {
+    localStorage.setItem('tts-voice', e.target.value);
   });
 
-  // Play button
-  playBtn.addEventListener('click', () => {
+  // Update player state
+  function updatePlayerState(state) {
+    if (state === 'playing') {
+      audioPlay?.classList.add('hidden');
+      audioPause?.classList.remove('hidden');
+      if (audioStatus) audioStatus.textContent = 'Playing...';
+    } else if (state === 'paused') {
+      audioPause?.classList.add('hidden');
+      audioPlay?.classList.remove('hidden');
+      if (audioStatus) audioStatus.textContent = 'Paused';
+    } else {
+      audioPlay?.classList.remove('hidden');
+      audioPause?.classList.add('hidden');
+      if (audioStatus) audioStatus.textContent = 'Ready';
+    }
+  }
+
+  // Play handler
+  function handlePlay() {
     if (ttsPaused) {
       speechSynthesis.resume();
       ttsPaused = false;
     } else {
       startTTS();
     }
-    playBtn.classList.add('hidden');
-    pauseBtn?.classList.remove('hidden');
-    stopBtn?.classList.remove('hidden');
-  });
+    updatePlayerState('playing');
+  }
 
-  // Pause button
-  pauseBtn?.addEventListener('click', () => {
+  // Pause handler
+  function handlePause() {
     speechSynthesis.pause();
     ttsPaused = true;
-    pauseBtn.classList.add('hidden');
-    playBtn.classList.remove('hidden');
-  });
+    updatePlayerState('paused');
+  }
 
-  // Stop button
-  stopBtn?.addEventListener('click', () => {
+  // Stop handler
+  function handleStop() {
     stopTTS();
-  });
+    updatePlayerState('stopped');
+  }
+
+  audioPlay?.addEventListener('click', handlePlay);
+  audioPause?.addEventListener('click', handlePause);
+  audioStop?.addEventListener('click', handleStop);
 }
 
 let ttsSentences = [];
@@ -887,13 +926,14 @@ function stopTTS() {
   ttsSentences = [];
   ttsCurrentIndex = 0;
 
-  const playBtn = document.getElementById('tts-play');
-  const pauseBtn = document.getElementById('tts-pause');
-  const stopBtn = document.getElementById('tts-stop');
+  // Reset docked player controls
+  const audioPlay = document.getElementById('audio-play');
+  const audioPause = document.getElementById('audio-pause');
+  const audioStatus = document.getElementById('audio-status');
 
-  playBtn?.classList.remove('hidden');
-  pauseBtn?.classList.add('hidden');
-  stopBtn?.classList.add('hidden');
+  audioPlay?.classList.remove('hidden');
+  audioPause?.classList.add('hidden');
+  if (audioStatus) audioStatus.textContent = 'Ready';
 }
 
 // Highlights

@@ -1,5 +1,5 @@
-/* Import JetBrains Mono */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+/* Import Google Fonts: JetBrains Mono, Inter, Merriweather */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap');
 
 :root {
   /* Default: Cloud Dancer (Light) */
@@ -347,6 +347,19 @@ a:hover {
   opacity: 0.9;
 }
 
+/* Highlighted action button */
+.secondary-btn.highlight-action {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-bg);
+  animation: pulse-highlight 2s ease-in-out infinite;
+}
+
+@keyframes pulse-highlight {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 87, 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(217, 119, 87, 0); }
+}
+
 /* Bookmarklet */
 .bookmarklet-section {
   margin-top: auto;
@@ -541,6 +554,63 @@ a:hover {
   opacity: 0.6;
 }
 
+.article-favicon {
+  flex-shrink: 0;
+  border-radius: 2px;
+  margin-right: 0.75rem;
+}
+
+/* Bulk Actions */
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.bulk-actions.hidden {
+  display: none;
+}
+
+.bulk-actions #bulk-count {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  margin-right: auto;
+}
+
+/* Article checkbox */
+.article-checkbox {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-right: 0.75rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.article-card.selected {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.article-info-link {
+  flex: 1;
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.article-actions {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .article-info h3 {
   font-size: 0.875rem;
   font-weight: 500;
@@ -570,9 +640,21 @@ a:hover {
   font-family: var(--font-sans);
   font-size: 0.6875rem;
   transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.icon-btn:hover {
+.icon-btn svg {
+  display: block;
+}
+
+.icon-btn.archive-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.icon-btn.delete-btn:hover {
   border-color: var(--color-danger);
   color: var(--color-danger);
 }
@@ -1158,22 +1240,47 @@ a:hover {
   font-weight: 500;
 }
 
-/* Font Family Selector */
-.font-family-select {
-  padding: 0.5rem 0.75rem;
+/* Font Family Picker */
+.font-family-picker {
+  display: flex;
+  gap: 0.25rem;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: 0.25rem;
-  background: var(--color-bg);
-  color: var(--color-text-primary);
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  width: 150px;
-  cursor: pointer;
+  padding: 0.125rem;
 }
 
-.font-family-select:focus {
-  outline: none;
-  border-color: var(--color-accent);
+.font-family-option {
+  padding: 0.375rem 0.625rem;
+  background: none;
+  border: none;
+  border-radius: 0.125rem;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 0.6875rem;
+  transition: all 0.15s;
+}
+
+.font-family-option:hover {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.font-family-option.active {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.font-family-option[data-font="mono"] {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.font-family-option[data-font="serif"] {
+  font-family: 'Merriweather', Georgia, serif;
+}
+
+.font-family-option[data-font="sans"] {
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 /* Article body font classes */
@@ -1182,11 +1289,11 @@ a:hover {
 }
 
 .article-body.font-serif {
-  font-family: Georgia, 'Times New Roman', Times, serif;
+  font-family: 'Merriweather', Georgia, 'Times New Roman', Times, serif;
 }
 
 .article-body.font-sans {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 /* Article body font size classes */
@@ -1206,38 +1313,38 @@ a:hover {
   font-size: clamp(1.1875rem, 1.1rem + 0.45vw, 1.25rem);
 }
 
-/* Column width classes */
+/* Line length classes (character-based for optimal readability) */
 .reader-content.width-narrow {
-  max-width: 32rem;
+  max-width: 60ch;
 }
 
 .reader-content.width-medium {
-  max-width: 42rem;
+  max-width: 70ch;
 }
 
 .reader-content.width-wide {
-  max-width: 56rem;
+  max-width: 80ch;
 }
 
 .reader-content.width-full {
-  max-width: 72rem;
+  max-width: 90ch;
 }
 
 /* Paragraph spacing classes */
-.article-body.spacing-compact p {
-  margin-bottom: 0.75em;
+#article-content.spacing-compact p {
+  margin-bottom: 0.75em !important;
 }
 
-.article-body.spacing-medium p {
-  margin-bottom: 1.25em;
+#article-content.spacing-medium p {
+  margin-bottom: 1.25em !important;
 }
 
-.article-body.spacing-relaxed p {
-  margin-bottom: 1.75em;
+#article-content.spacing-relaxed p {
+  margin-bottom: 1.75em !important;
 }
 
-.article-body.spacing-loose p {
-  margin-bottom: 2.25em;
+#article-content.spacing-loose p {
+  margin-bottom: 2.25em !important;
 }
 
 /* TTS Controls */
@@ -1503,4 +1610,151 @@ a:hover {
 .highlight-date {
   font-size: 0.75rem;
   color: var(--color-text-secondary);
+}
+
+/* Docked Audio Player */
+.audio-player-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding: 0.75rem 1.5rem;
+  z-index: 200;
+  box-shadow: 0 -2px 12px rgba(0,0,0,0.15);
+}
+
+.audio-player-bar.hidden {
+  display: none;
+}
+
+.audio-player-content {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.audio-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.audio-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.audio-btn:hover {
+  background: var(--color-accent-hover);
+  transform: scale(1.05);
+}
+
+.audio-btn.hidden {
+  display: none;
+}
+
+#audio-stop {
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+#audio-stop:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  background: var(--color-bg);
+}
+
+.audio-player-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.audio-player-info #audio-status {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+.audio-player-settings {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.audio-select {
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  max-width: 150px;
+}
+
+.audio-speed {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 0.25rem;
+  padding: 0.25rem 0.375rem;
+}
+
+.audio-speed-btn {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0 0.25rem;
+  line-height: 1;
+}
+
+.audio-speed-btn:hover {
+  color: var(--color-accent);
+}
+
+#audio-speed-label {
+  font-size: 0.75rem;
+  color: var(--color-text-primary);
+  min-width: 2rem;
+  text-align: center;
+}
+
+/* Add padding to content for audio player */
+.reader-body .reader-content {
+  padding-bottom: 5rem;
+}
+
+@media (max-width: 768px) {
+  .audio-player-content {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .audio-player-info {
+    order: -1;
+    width: 100%;
+    flex: none;
+  }
+
+  .audio-player-settings {
+    flex: 1;
+  }
 }

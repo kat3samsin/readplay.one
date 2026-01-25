@@ -9,7 +9,7 @@ import type { Article, ArticleMeta, SaveResult, UpdateResult } from '../types.js
 const READING_LIST_PATH = process.env.READING_LIST_PATH || './reading-list';
 
 export async function ensureFolders(): Promise<void> {
-  const folders = ['inbox', 'archive', 'read'];
+  const folders = ['inbox', 'read'];
   for (const folder of folders) {
     await fs.mkdir(path.join(READING_LIST_PATH, folder), { recursive: true });
   }
@@ -170,4 +170,18 @@ export async function createFolder(name: string): Promise<string> {
   const folderPath = path.join(READING_LIST_PATH, name);
   await fs.mkdir(folderPath, { recursive: true });
   return name;
+}
+
+export async function findArticleByUrl(url: string): Promise<ArticleMeta | null> {
+  // Normalize URL for comparison (remove trailing slashes, etc.)
+  const normalizedUrl = url.replace(/\/$/, '').toLowerCase();
+
+  const articles = await listArticles();
+  for (const article of articles) {
+    const articleUrl = article.url.replace(/\/$/, '').toLowerCase();
+    if (articleUrl === normalizedUrl) {
+      return article;
+    }
+  }
+  return null;
 }

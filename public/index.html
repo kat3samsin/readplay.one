@@ -9,6 +9,7 @@
   <title>readlatr</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <script>
     // Prevent flash of wrong theme
@@ -50,15 +51,15 @@
       </div>
 
       <nav class="folders">
-        <h3>folders</h3>
+        <h3>Folders</h3>
         <ul id="folder-list"></ul>
         <button id="new-folder-btn" class="text-btn">+ new folder</button>
       </nav>
 
       <div class="actions">
-        <a href="/highlights.html" class="secondary-btn" style="text-align: center; display: block;">view highlights</a>
-        <button id="digest-epub-btn" class="secondary-btn">download digest</button>
-        <button id="digest-kindle-btn" class="secondary-btn">send to kindle</button>
+        <a href="/highlights.html" class="secondary-btn" style="text-align: center; display: block;">View Highlights</a>
+        <button id="digest-epub-btn" class="secondary-btn">Download Digest</button>
+        <button id="digest-kindle-btn" class="secondary-btn">Send to Kindle</button>
       </div>
 
       </aside>
@@ -66,8 +67,8 @@
     <main class="content">
       <header class="list-header">
         <div class="filters">
-          <button class="filter-btn active" data-filter="all">all</button>
-          <button class="filter-btn" data-filter="unread">unread</button>
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="unread">Unread</button>
         </div>
         <div class="search-theme-wrapper">
           <input type="search" id="search-input" placeholder="Search articles...">
@@ -93,6 +94,13 @@
           </div>
         </div>
       </header>
+
+      <div id="bulk-actions" class="bulk-actions hidden">
+        <span id="bulk-count">0 selected</span>
+        <button id="bulk-archive" class="secondary-btn">Archive</button>
+        <button id="bulk-delete" class="danger-btn">Delete</button>
+        <button id="bulk-cancel" class="secondary-btn">Cancel</button>
+      </div>
 
       <div id="article-list" class="article-list"></div>
     </main>
