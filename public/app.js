@@ -415,6 +415,17 @@ function setupEventListeners() {
 
   document.getElementById('bulk-cancel')?.addEventListener('click', clearSelection);
 
+  document.getElementById('bulk-select-all')?.addEventListener('click', () => {
+    // Select all currently visible articles
+    articleList.querySelectorAll('.article-checkbox').forEach(checkbox => {
+      const slug = checkbox.dataset.slug;
+      selectedArticles.add(slug);
+      checkbox.checked = true;
+      checkbox.closest('.article-card')?.classList.add('selected');
+    });
+    updateBulkActions();
+  });
+
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') hideModal();
