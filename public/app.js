@@ -6,6 +6,90 @@ let currentFilter = 'all';
 let searchQuery = '';
 let selectedArticles = new Set();
 
+// Queue state
+let queue = [];
+let queueSettings = {
+  autoAdvance: true,
+  announceTitle: true
+};
+
+// Load queue from localStorage
+function loadQueue() {
+  try {
+    const stored = localStorage.getItem('sqrl-queue');
+    if (stored) {
+      const data = JSON.parse(stored);
+      queue = data.items || [];
+      queueSettings = { ...queueSettings, ...data.settings };
+    }
+  } catch (e) {
+    console.error('Failed to load queue:', e);
+    queue = [];
+  }
+}
+
+// Save queue to localStorage
+function saveQueue() {
+  localStorage.setItem('sqrl-queue', JSON.stringify({
+    items: queue,
+    settings: queueSettings
+  }));
+}
+
+// Add article to queue
+function addToQueue(slug) {
+  if (!queue.includes(slug)) {
+    queue.push(slug);
+    saveQueue();
+    updateQueueUI();
+    pulseBadge();
+  }
+}
+
+// Remove article from queue
+function removeFromQueue(slug) {
+  const index = queue.indexOf(slug);
+  if (index !== -1) {
+    queue.splice(index, 1);
+    saveQueue();
+    updateQueueUI();
+  }
+}
+
+// Toggle article in queue
+function toggleQueue(slug) {
+  if (queue.includes(slug)) {
+    removeFromQueue(slug);
+  } else {
+    addToQueue(slug);
+  }
+}
+
+// Clear entire queue
+function clearQueue() {
+  queue = [];
+  saveQueue();
+  updateQueueUI();
+}
+
+// Reorder queue
+function reorderQueue(fromIndex, toIndex) {
+  const [item] = queue.splice(fromIndex, 1);
+  queue.splice(toIndex, 0, item);
+  saveQueue();
+  updateQueueUI();
+}
+
+// Pulse the badge animation
+function pulseBadge() {
+  const badge = document.getElementById('queue-badge');
+  if (badge) {
+    badge.classList.remove('pulse');
+    void badge.offsetWidth; // Trigger reflow
+    badge.classList.add('pulse');
+  }
+}
+
 // Keep lowercase for branding
 function capitalize(str) {
   return str;
