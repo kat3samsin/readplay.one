@@ -1,4 +1,4 @@
-const CACHE_NAME = 'readlatr-v9';
+const CACHE_NAME = 'readlatr-v13';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

@@ -1,4 +1,5 @@
 import TurndownService from 'turndown';
+import { marked } from 'marked';
 
 const turndown = new TurndownService({
   headingStyle: 'atx',
@@ -140,4 +141,8 @@ export function htmlToMarkdown(html: string): string {
   md = md.replace(/\n\d+\n\n(?=\d+\n|```)/g, '\n');
 
   return md;
+}
+
+export function markdownToHtml(markdown: string): string {
+  return marked.parse(markdown, { async: false }) as string;
 }

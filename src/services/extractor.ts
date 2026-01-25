@@ -10,7 +10,56 @@ export async function extractFromUrl(url: string): Promise<Article> {
 
 export function extractFromHtml(html: string, url: string): Article {
   const dom = new JSDOM(html, { url });
-  const reader = new Readability(dom.window.document);
+  const doc = dom.window.document;
+
+  // Strip comments/replies before extraction
+  const commentSelectors = [
+    // O2/P2 specific
+    '.o2-post-comments',
+    '.o2-comments',
+    '.o2-comment',
+    '.o2-replies',
+    '.o2-reply',
+    '.o2-post-replies',
+    '.p2-comment',
+    '.p2-replies',
+    // Generic comment/reply patterns
+    '.comments',
+    '.comment',
+    '.comment-list',
+    '.comment-respond',
+    '#comments',
+    '#respond',
+    '#replies',
+    '.pingback',
+    '.trackback',
+  ];
+
+  for (const selector of commentSelectors) {
+    try {
+      doc.querySelectorAll(selector).forEach(el => el.remove());
+    } catch {
+      // Invalid selector, skip
+    }
+  }
+
+  // Remove sections starting with "X replies" or similar headers
+  doc.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(el => {
+    const text = el.textContent?.toLowerCase().trim() || '';
+    if (/^\d+\s*(replies|comments|reply|comment)$/.test(text) ||
+        text === 'replies' || text === 'comments' ||
+        text.includes('links to this thread')) {
+      // Remove this element and everything in its parent container
+      const parent = el.parentElement;
+      if (parent && parent.tagName !== 'BODY' && parent.tagName !== 'HTML') {
+        parent.remove();
+      } else {
+        el.remove();
+      }
+    }
+  });
+
+  const reader = new Readability(doc);
   const article = reader.parse();
 
   if (!article) {

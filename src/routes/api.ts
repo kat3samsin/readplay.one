@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import type { Router as RouterType } from 'express';
 import { extractFromUrl, extractFromHtml } from '../services/extractor.js';
-import { htmlToMarkdown } from '../services/markdown.js';
+import { htmlToMarkdown, markdownToHtml } from '../services/markdown.js';
 import {
   saveArticle,
   listArticles,
@@ -109,7 +109,7 @@ router.get('/articles/:slug/epub', async (req: Request<{ slug: string }>, res: R
     }
 
     // Convert markdown back to HTML for EPUB
-    const htmlContent = `<div>${article.content.replace(/\n/g, '<br>')}</div>`;
+    const htmlContent = markdownToHtml(article.content);
     const epubBuffer = await generateEpub({ ...article, content: htmlContent });
 
     res.set({
@@ -131,7 +131,7 @@ router.post('/articles/:slug/kindle', async (req: Request<{ slug: string }>, res
       return;
     }
 
-    const htmlContent = `<div>${article.content.replace(/\n/g, '<br>')}</div>`;
+    const htmlContent = markdownToHtml(article.content);
     const epubBuffer = await generateEpub({ ...article, content: htmlContent });
     await sendToKindle(epubBuffer, `${article.slug}.epub`);
 
@@ -162,7 +162,7 @@ router.get('/digest/epub', async (req: Request, res: Response) => {
       .filter((a): a is NonNullable<typeof a> => a !== null)
       .map(a => ({
         ...a,
-        content: `<div>${a.content.replace(/\n/g, '<br>')}</div>`
+        content: markdownToHtml(a.content)
       }));
 
     const epubBuffer = await generateDigestEpub(htmlArticles);
@@ -197,7 +197,7 @@ router.post('/digest/kindle', async (req: Request, res: Response) => {
       .filter((a): a is NonNullable<typeof a> => a !== null)
       .map(a => ({
         ...a,
-        content: `<div>${a.content.replace(/\n/g, '<br>')}</div>`
+        content: markdownToHtml(a.content)
       }));
 
     const epubBuffer = await generateDigestEpub(htmlArticles);

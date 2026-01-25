@@ -46,6 +46,7 @@ async function loadFolders() {
 }
 
 async function loadBookmarklet() {
+  if (!bookmarkletLink) return;
   const res = await fetch('/api/bookmarklet');
   const data = await res.json();
   bookmarkletLink.href = data.bookmarklet;

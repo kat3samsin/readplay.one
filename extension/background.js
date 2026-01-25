@@ -46,9 +46,59 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 function getPageData() {
+  // Clone the document to avoid modifying the actual page
+  const clone = document.documentElement.cloneNode(true);
+
+  // Remove comments/replies sections (P2/O2 and generic)
+  const removeSelectors = [
+    '.o2-post-comments',
+    '.o2-comments',
+    '.o2-comment',
+    '.o2-replies',
+    '.o2-reply',
+    '.o2-post-replies',
+    '.p2-comments',
+    '.p2-comment',
+    '.p2-replies',
+    '.comments',
+    '.comment',
+    '.comment-list',
+    '.comment-respond',
+    '#comments',
+    '#respond',
+    '#replies',
+    '.pingback',
+    '.trackback',
+    '[class*="comment"]',
+    '[class*="replies"]',
+  ];
+
+  removeSelectors.forEach(selector => {
+    try {
+      clone.querySelectorAll(selector).forEach(el => el.remove());
+    } catch (e) {
+      // Invalid selector, skip
+    }
+  });
+
+  // Remove "X replies" / "X comments" headers and their containers
+  clone.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(el => {
+    const text = el.textContent?.toLowerCase().trim() || '';
+    if (/^\d+\s*(replies|comments|reply|comment)$/.test(text) ||
+        text === 'replies' || text === 'comments' ||
+        text.includes('links to this thread')) {
+      const parent = el.parentElement;
+      if (parent && parent.tagName !== 'BODY' && parent.tagName !== 'HTML') {
+        parent.remove();
+      } else {
+        el.remove();
+      }
+    }
+  });
+
   return {
     url: location.href,
-    html: document.documentElement.outerHTML,
+    html: clone.outerHTML,
     title: document.title
   };
 }
