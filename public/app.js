@@ -189,6 +189,7 @@ function renderArticles() {
           <div class="article-meta">
             <span>${domain}</span>
             ${a.author ? `<span>${escapeHtml(a.author)}</span>` : ''}
+            ${a.published ? `<span>${new Date(a.published).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>` : ''}
             <span>${readTime} min read</span>
             <span>${getFolderDisplayName(a.folder)}</span>
           </div>

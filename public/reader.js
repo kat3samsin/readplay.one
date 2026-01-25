@@ -86,9 +86,10 @@ function renderArticle() {
   titleEl.textContent = article.title;
   authorEl.textContent = article.author || '';
 
-  // Format saved date
-  if (article.saved) {
-    const date = new Date(article.saved);
+  // Format published date (fallback to saved date)
+  const displayDate = article.published || article.saved;
+  if (displayDate) {
+    const date = new Date(displayDate);
     dateEl.textContent = date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',

@@ -6,6 +6,7 @@ export interface Article {
   textContent?: string;
   excerpt?: string;
   wordCount: number;
+  publishedDate?: string | null;
   saved?: string;
   read?: boolean;
   word_count?: number;
@@ -19,6 +20,7 @@ export interface ArticleMeta {
   title: string;
   url: string;
   author: string | null;
+  published: string | null;
   saved: string;
   read: boolean;
   word_count: number;

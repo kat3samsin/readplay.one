@@ -73,6 +73,41 @@ export function extractFromHtml(html: string, url: string): Article {
     .filter(word => word.length > 0)
     .length;
 
+  // Extract published date - try multiple sources
+  let publishedDate: string | null = null;
+
+  // 1. Readability's publishedTime
+  if (article.publishedTime) {
+    publishedDate = article.publishedTime;
+  }
+
+  // 2. Common meta tags
+  if (!publishedDate) {
+    const metaSelectors = [
+      'meta[property="article:published_time"]',
+      'meta[name="date"]',
+      'meta[name="pubdate"]',
+      'meta[name="publishdate"]',
+      'meta[name="DC.date.issued"]',
+      'meta[itemprop="datePublished"]',
+    ];
+    for (const selector of metaSelectors) {
+      const meta = doc.querySelector(selector);
+      if (meta) {
+        publishedDate = meta.getAttribute('content');
+        if (publishedDate) break;
+      }
+    }
+  }
+
+  // 3. Time elements
+  if (!publishedDate) {
+    const timeEl = doc.querySelector('time[datetime]');
+    if (timeEl) {
+      publishedDate = timeEl.getAttribute('datetime');
+    }
+  }
+
   return {
     title: article.title || 'Untitled',
     author: article.byline || null,
@@ -80,6 +115,7 @@ export function extractFromHtml(html: string, url: string): Article {
     textContent: textContent || undefined,
     excerpt: article.excerpt || undefined,
     wordCount,
+    publishedDate,
     url
   };
 }

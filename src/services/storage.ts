@@ -26,10 +26,21 @@ export async function saveArticle(article: Article): Promise<SaveResult> {
   const folder = 'inbox';
   const filePath = path.join(READING_LIST_PATH, folder, `${slug}.md`);
 
+  // Parse and format published date if available
+  let published: string | null = null;
+  if (article.publishedDate) {
+    try {
+      published = new Date(article.publishedDate).toISOString().split('T')[0];
+    } catch {
+      published = null;
+    }
+  }
+
   const frontmatter = {
     title: article.title,
     url: article.url,
     author: article.author || null,
+    published: published,
     saved: new Date().toISOString().split('T')[0],
     read: false,
     word_count: article.wordCount || 0,
@@ -64,6 +75,7 @@ export async function listArticles(folder: string | null = null): Promise<Articl
           title: data.title as string,
           url: data.url as string,
           author: data.author as string | null,
+          published: (data.published as string) || null,
           saved: data.saved as string,
           read: data.read as boolean,
           word_count: data.word_count as number
@@ -93,6 +105,7 @@ export async function getArticle(slug: string): Promise<(ArticleMeta & { content
         title: data.title as string,
         url: data.url as string,
         author: data.author as string | null,
+        published: (data.published as string) || null,
         saved: data.saved as string,
         read: data.read as boolean,
         word_count: data.word_count as number,
@@ -123,6 +136,7 @@ export async function updateArticle(slug: string, updates: ArticleUpdates): Prom
     title: article.title,
     url: article.url,
     author: article.author,
+    published: article.published,
     saved: article.saved,
     read: updates.read !== undefined ? updates.read : article.read,
     word_count: article.word_count,
