@@ -4,6 +4,7 @@
 let queuePlayerState = {
   playing: false,
   paused: false,
+  skipping: false,
   currentIndex: 0,
   articles: [],
   utterance: null
@@ -72,6 +73,12 @@ function speakArticleContent(article) {
   const text = stripMarkdown(article.content);
 
   speakText(text, () => {
+    // If we're skipping, don't auto-advance (skip handles it)
+    if (queuePlayerState.skipping) {
+      queuePlayerState.skipping = false;
+      return;
+    }
+
     const settings = JSON.parse(localStorage.getItem('sqrl-queue') || '{}').settings || {};
 
     if (settings.autoAdvance && queuePlayerState.playing) {
@@ -157,6 +164,7 @@ function resumeQueuePlayback() {
 
 // Skip to next article
 function skipToNextArticle() {
+  queuePlayerState.skipping = true;
   speechSynthesis.cancel();
   queuePlayerState.currentIndex++;
   playCurrentArticle();
