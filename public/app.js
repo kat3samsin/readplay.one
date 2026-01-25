@@ -831,15 +831,28 @@ function setupQueueVoiceSettings() {
     localStorage.setItem('tts-voice', e.target.value);
   });
 
-  // Speed slider
+  // Speed control
   const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
   speedSlider.value = savedRate;
   speedValue.textContent = savedRate.toFixed(1);
 
-  speedSlider.addEventListener('input', (e) => {
-    const rate = parseFloat(e.target.value);
+  function updateSpeed(rate) {
+    rate = Math.max(0.5, Math.min(2, Math.round(rate * 10) / 10));
+    speedSlider.value = rate;
     speedValue.textContent = rate.toFixed(1);
     localStorage.setItem('tts-rate', rate.toString());
+  }
+
+  speedSlider.addEventListener('input', (e) => {
+    updateSpeed(parseFloat(e.target.value));
+  });
+
+  document.getElementById('queue-speed-down')?.addEventListener('click', () => {
+    updateSpeed(parseFloat(speedSlider.value) - 0.1);
+  });
+
+  document.getElementById('queue-speed-up')?.addEventListener('click', () => {
+    updateSpeed(parseFloat(speedSlider.value) + 0.1);
   });
 }
 

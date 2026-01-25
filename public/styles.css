@@ -2344,53 +2344,77 @@ a:hover {
   stroke: var(--color-bg);
 }
 
-/* Queue settings - three rows */
-.queue-row {
+/* Queue voice + speed row */
+.queue-voice-speed {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--color-text-secondary);
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
 }
 
-.queue-row select {
-  width: 100%;
-  padding: 0.375rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.25rem;
+.queue-voice-speed select {
+  flex: 1;
+  padding: 0.5rem;
+  border: 2px solid var(--color-border);
+  border-radius: 0.375rem;
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: 0.75rem;
-  margin-top: 0.25rem;
+  font-size: 0.8rem;
 }
 
-.queue-speed-row {
+.queue-voice-speed select:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.queue-speed-control {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  font-size: 0.75rem;
-  color: var(--color-text-secondary);
+  gap: 0.25rem;
+  background: var(--color-surface, var(--color-bg));
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
 }
 
-.queue-speed-row span {
-  white-space: nowrap;
+.queue-speed-control button {
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0 0.25rem;
+  line-height: 1;
 }
 
-.queue-speed-row input[type="range"] {
+.queue-speed-control button:hover {
+  opacity: 0.7;
+}
+
+.queue-speed-control input[type="range"] {
   -webkit-appearance: none;
-  flex: 1;
+  width: 60px;
   height: 4px;
   background: var(--color-border);
   border-radius: 2px;
   cursor: pointer;
 }
 
-.queue-speed-row input[type="range"]::-webkit-slider-thumb {
+.queue-speed-control input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   background: var(--color-accent);
   border-radius: 50%;
+  cursor: pointer;
+}
+
+.queue-speed-control span {
+  font-size: 0.8rem;
+  color: var(--color-text);
+  min-width: 2rem;
+  text-align: right;
   cursor: pointer;
 }
 
