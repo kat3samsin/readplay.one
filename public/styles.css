@@ -1887,3 +1887,122 @@ a:hover {
     flex: 1;
   }
 }
+
+/* Finished reading prompt */
+.finished-prompt {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 250;
+  animation: slideUp 0.3s ease-out;
+}
+
+.finished-prompt.hidden {
+  display: none;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.finished-prompt-content {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+.finished-prompt-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--color-success);
+  color: white;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.finished-prompt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.finished-prompt-text strong {
+  font-size: 0.9375rem;
+  color: var(--color-text-primary);
+}
+
+.finished-prompt-text span {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+.finished-prompt-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: 0.5rem;
+}
+
+.finished-btn {
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.finished-btn-yes {
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: none;
+}
+
+.finished-btn-yes:hover {
+  background: var(--color-accent-hover);
+}
+
+.finished-btn-no {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+}
+
+.finished-btn-no:hover {
+  border-color: var(--color-text-secondary);
+}
+
+@media (max-width: 480px) {
+  .finished-prompt-content {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    padding: 1rem;
+    max-width: calc(100vw - 2rem);
+  }
+
+  .finished-prompt-text {
+    flex-basis: 100%;
+  }
+
+  .finished-prompt-actions {
+    margin-left: 0;
+    margin-top: 0.5rem;
+  }
+}

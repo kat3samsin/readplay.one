@@ -45,6 +45,10 @@ let lastSavedElementIndex = -1;
 let progressSaveInterval = null;
 const PROGRESS_SAVE_INTERVAL_MS = 15000; // 15 seconds
 
+// Finished prompt state
+let finishedPromptShown = false;
+let finishedPromptDismissed = false;
+
 // Initialize
 async function init() {
   if (!slug) {
@@ -58,6 +62,7 @@ async function init() {
   setupThemePicker();
   setupReadingOptions();
   setupHighlighter();
+  setupFinishedPrompt();
 }
 
 // API calls
@@ -829,6 +834,9 @@ function updateProgress() {
   if (progress >= 95 && !article.read) {
     markReadBtn.classList.add('highlight-action');
   }
+
+  // Check if article is finished (scroll to bottom)
+  checkArticleFinished('scroll');
 }
 
 // Theme picker
@@ -1228,7 +1236,12 @@ function prepareSentences() {
 
 function speakNextSentence() {
   if (ttsCurrentIndex >= ttsSentences.length || !ttsPlaying) {
+    // TTS finished naturally - reached the end of article
+    const finishedNaturally = ttsCurrentIndex >= ttsSentences.length && ttsSentences.length > 0;
     stopTTS();
+    if (finishedNaturally) {
+      checkArticleFinished('tts');
+    }
     return;
   }
 
@@ -1352,6 +1365,84 @@ function showToast(message, type = 'info') {
   document.body.appendChild(toast);
 
   setTimeout(() => toast.remove(), 4000);
+}
+
+// Finished reading prompt
+function showFinishedPrompt() {
+  // Don't show if already shown, dismissed, or article is already read
+  if (finishedPromptShown || finishedPromptDismissed || article?.read) {
+    return;
+  }
+
+  const prompt = document.getElementById('finished-prompt');
+  if (!prompt) return;
+
+  finishedPromptShown = true;
+  prompt.classList.remove('hidden');
+}
+
+function hideFinishedPrompt() {
+  const prompt = document.getElementById('finished-prompt');
+  if (prompt) {
+    prompt.classList.add('hidden');
+  }
+  finishedPromptShown = false;
+}
+
+function setupFinishedPrompt() {
+  const yesBtn = document.getElementById('finished-yes');
+  const noBtn = document.getElementById('finished-no');
+
+  yesBtn?.addEventListener('click', async () => {
+    // Mark as read and clear progress
+    await updateArticle({ read: true, progress: null });
+    article.read = true;
+    article.progress = null;
+
+    // Update UI
+    markReadBtn.textContent = 'Mark Unread';
+    markReadBtn.classList.remove('highlight-action');
+
+    // Move to read folder if not already there
+    if (article.folder !== 'read') {
+      await updateArticle({ folder: 'read' });
+      article.folder = 'read';
+      deleteBtn.classList.remove('hidden');
+    }
+
+    hideFinishedPrompt();
+    finishedPromptDismissed = true;
+
+    showToast('Marked as read!');
+  });
+
+  noBtn?.addEventListener('click', () => {
+    // Keep progress at 100%, stay unread
+    hideFinishedPrompt();
+    finishedPromptDismissed = true;
+  });
+}
+
+// Check if article is finished (for both scroll and TTS)
+function checkArticleFinished(source = 'scroll') {
+  // Don't trigger if article is already read or prompt was dismissed
+  if (article?.read || finishedPromptDismissed) {
+    return;
+  }
+
+  if (source === 'scroll') {
+    // Check if scroll progress is at 100%
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+
+    if (progress >= 98) {
+      showFinishedPrompt();
+    }
+  } else if (source === 'tts') {
+    // TTS finished last sentence
+    showFinishedPrompt();
+  }
 }
 
 // Highlights
