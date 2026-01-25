@@ -122,6 +122,9 @@ function renderArticle() {
   // Index content elements for stable position tracking
   indexContentElements();
 
+  // Restore scroll position if article has saved progress
+  restoreScrollPosition();
+
   // Set up reading progress tracking
   setupReadingProgressObserver();
 
@@ -155,6 +158,32 @@ function indexContentElements() {
 
   // Update total elements count for progress tracking
   readingProgress.totalElements = elements.length;
+}
+
+// Restore scroll position from saved reading progress
+function restoreScrollPosition() {
+  // Check if article has saved progress with elementIndex
+  if (!article?.progress?.elementIndex) {
+    return;
+  }
+
+  const elementIndex = article.progress.elementIndex;
+
+  // Find the element with this data-index
+  const targetElement = contentEl.querySelector(`[data-index="${elementIndex}"]`);
+  if (!targetElement) {
+    return;
+  }
+
+  // Initialize the reading progress state to match saved position
+  readingProgress.currentIndex = elementIndex;
+  lastSavedElementIndex = elementIndex;
+
+  // Scroll to the element with smooth scrolling
+  // Use requestAnimationFrame to ensure DOM is fully rendered
+  requestAnimationFrame(() => {
+    targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 // Reading progress observer
