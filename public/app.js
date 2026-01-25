@@ -780,16 +780,34 @@ function setupQueueVoiceSettings() {
 
   if (!voiceSelect || !speedSlider) return;
 
+  // Preferred voices (same as reader)
+  const PREFERRED_VOICES = [
+    'Premium', 'Enhanced', 'Ava', 'Zoe', 'Allison', 'Susan',
+    'Samantha', 'Daniel', 'Karen', 'Moira', 'Fiona', 'Tessa',
+    'Google US English', 'Google UK English'
+  ];
+
   // Populate voices
   function populateVoices() {
     const voices = speechSynthesis.getVoices();
     const englishVoices = voices.filter(v => v.lang.startsWith('en'));
 
+    // Filter to preferred voices, keeping original index
+    const preferredVoices = englishVoices
+      .map((v, idx) => ({ voice: v, index: idx }))
+      .filter(({ voice }) => PREFERRED_VOICES.some(pref => voice.name.includes(pref)));
+
+    // Fallback to all English if no preferred found
+    const voicesToShow = preferredVoices.length > 0 ? preferredVoices :
+      englishVoices.map((v, idx) => ({ voice: v, index: idx }));
+
     voiceSelect.innerHTML = '';
-    englishVoices.forEach((voice, index) => {
+    voicesToShow.forEach(({ voice, index }) => {
       const option = document.createElement('option');
       option.value = index;
-      option.textContent = voice.name.replace('(Enhanced)', '').trim();
+      option.textContent = voice.name
+        .replace('Microsoft ', '')
+        .replace(' Online (Natural)', '');
       voiceSelect.appendChild(option);
     });
 
@@ -797,6 +815,8 @@ function setupQueueVoiceSettings() {
     const savedVoice = localStorage.getItem('tts-voice');
     if (savedVoice && voiceSelect.querySelector(`option[value="${savedVoice}"]`)) {
       voiceSelect.value = savedVoice;
+    } else if (voicesToShow.length > 0) {
+      voiceSelect.value = voicesToShow[0].index;
     }
   }
 
