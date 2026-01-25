@@ -128,9 +128,9 @@ function renderArticle() {
 }
 
 // Index content elements for stable position tracking
-// Assigns data-index="0", data-index="1", etc. to each paragraph, heading, and list element
+// Assigns data-index="0", data-index="1", etc. to each paragraph, heading, list element, and blockquote
 function indexContentElements() {
-  const elements = contentEl.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li');
+  const elements = contentEl.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote');
   elements.forEach((el, index) => {
     el.setAttribute('data-index', index.toString());
   });
@@ -999,6 +999,9 @@ function prepareSentences() {
       el.innerHTML = newHtml;
     }
   });
+
+  // Re-index elements after TTS wrapping modified the DOM
+  indexContentElements();
 }
 
 function speakNextSentence() {
