@@ -169,17 +169,17 @@
       </div>
 
       <div id="queue-settings" class="queue-settings">
-        <div class="queue-voice-settings">
+        <div class="queue-voice-row">
           <label>
             Voice
             <select id="queue-voice-select"></select>
           </label>
-          <label>
+        </div>
+        <div class="queue-speed-row">
+          <label class="speed-label">
             Speed: <span id="queue-speed-value">1.0</span>x
             <input type="range" id="queue-speed-slider" min="0.5" max="2" step="0.1" value="1">
           </label>
-        </div>
-        <div class="queue-checkboxes">
           <label>
             <input type="checkbox" id="queue-auto-advance" checked>
             Auto-advance
