@@ -294,7 +294,7 @@ async function saveReadingProgress() {
       progress: {
         elementIndex: currentIndex,
         percent: readingProgress.percentage,
-        ttsIndex: currentIndex // Initially same as elementIndex; Task 6 will separate TTS tracking
+        ttsIndex: ttsSavedIndex // Separate TTS position tracking (independent of scroll)
       }
     });
     lastSavedElementIndex = currentIndex;
@@ -909,6 +909,7 @@ let ttsPaused = false;
 let ttsSentences = [];
 let ttsCurrentIndex = 0;
 let ttsUtterance = null;
+let ttsSavedIndex = 0; // Separate index for saving TTS position (independent of scroll)
 
 function setupTTS() {
   const audioPlay = document.getElementById('audio-play');
@@ -1051,7 +1052,9 @@ function setupTTS() {
       ttsPaused = false;
       updatePlayerState('playing');
     } else {
-      startTTS();
+      // Start from saved TTS position if available
+      const savedIndex = getSavedTtsIndex();
+      startTTS(savedIndex);
       updatePlayerState('playing');
     }
   }
@@ -1060,11 +1063,19 @@ function setupTTS() {
   function handlePause() {
     speechSynthesis.pause();
     ttsPaused = true;
+    // Save TTS position when pausing
+    ttsSavedIndex = ttsCurrentIndex;
+    // Trigger immediate save of progress
+    saveReadingProgress();
     updatePlayerState('paused');
   }
 
   // Stop handler
   function handleStop() {
+    // Save TTS position before stopping
+    ttsSavedIndex = ttsCurrentIndex;
+    // Trigger immediate save of progress
+    saveReadingProgress();
     stopTTS();
     updatePlayerState('stopped');
   }
@@ -1085,7 +1096,16 @@ function startTTS(fromIndex = 0) {
   ttsPlaying = true;
   ttsPaused = false;
   ttsCurrentIndex = Math.max(0, Math.min(fromIndex, ttsSentences.length - 1));
+  ttsSavedIndex = ttsCurrentIndex; // Initialize saved index to match current
   speakNextSentence();
+}
+
+// Get saved TTS index from article progress (if available)
+function getSavedTtsIndex() {
+  if (article?.progress?.ttsIndex !== undefined && article.progress.ttsIndex > 0) {
+    return article.progress.ttsIndex;
+  }
+  return 0;
 }
 
 // Start TTS from a specific heading (used by TOC clicks)
@@ -1122,6 +1142,7 @@ function startTTSFromHeading(headingId) {
   ttsPlaying = true;
   ttsPaused = false;
   ttsCurrentIndex = startIndex;
+  ttsSavedIndex = startIndex; // Initialize saved index to match starting position
 
   speakNextSentence();
   window.updatePlayerState?.('playing');
@@ -1210,6 +1231,9 @@ function speakNextSentence() {
     stopTTS();
     return;
   }
+
+  // Update saved index as we progress through sentences
+  ttsSavedIndex = ttsCurrentIndex;
 
   const current = ttsSentences[ttsCurrentIndex];
 
