@@ -220,6 +220,81 @@ function setupQueueDragDrop() {
   });
 }
 
+// Download queue as EPUB
+async function downloadQueueEpub() {
+  if (queue.length === 0) return;
+
+  const btn = document.getElementById('queue-epub');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+  }
+
+  try {
+    const response = await fetch('/api/digest/epub', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slugs: queue })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error);
+    }
+
+    // Download the file
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `digest-${new Date().toISOString().split('T')[0]}.epub`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'EPUB';
+    }
+  }
+}
+
+// Send queue to Kindle
+async function sendQueueToKindle() {
+  if (queue.length === 0) return;
+
+  const btn = document.getElementById('queue-kindle');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+  }
+
+  try {
+    const response = await fetch('/api/digest/kindle/curated', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slugs: queue })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error);
+    }
+
+    alert('Sent to Kindle!');
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Kindle';
+    }
+  }
+}
+
 // Keep lowercase for branding
 function capitalize(str) {
   return str;
