@@ -183,6 +183,43 @@ function closeQueueDrawer() {
   document.getElementById('queue-drawer')?.classList.add('hidden');
 }
 
+// Setup drag and drop for queue items
+function setupQueueDragDrop() {
+  const list = document.getElementById('queue-list');
+  if (!list) return;
+
+  let draggedItem = null;
+  let draggedIndex = -1;
+
+  list.querySelectorAll('.queue-item').forEach(item => {
+    item.addEventListener('dragstart', (e) => {
+      draggedItem = item;
+      draggedIndex = parseInt(item.dataset.index);
+      item.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+
+    item.addEventListener('dragend', () => {
+      item.classList.remove('dragging');
+      draggedItem = null;
+      draggedIndex = -1;
+    });
+
+    item.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    });
+
+    item.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const targetIndex = parseInt(item.dataset.index);
+      if (draggedIndex !== -1 && draggedIndex !== targetIndex) {
+        reorderQueue(draggedIndex, targetIndex);
+      }
+    });
+  });
+}
+
 // Keep lowercase for branding
 function capitalize(str) {
   return str;
