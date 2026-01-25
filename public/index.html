@@ -69,8 +69,6 @@
 
       <div class="actions">
         <a href="/highlights.html" class="secondary-btn" style="text-align: center; display: block;">View Highlights</a>
-        <button id="digest-epub-btn" class="secondary-btn">Download Digest</button>
-        <button id="digest-kindle-btn" class="secondary-btn">Send to Kindle</button>
       </div>
 
       </aside>
@@ -171,14 +169,26 @@
       </div>
 
       <div id="queue-settings" class="queue-settings">
-        <label>
-          <input type="checkbox" id="queue-auto-advance" checked>
-          Auto-advance
-        </label>
-        <label>
-          <input type="checkbox" id="queue-announce-title" checked>
-          Announce titles
-        </label>
+        <div class="queue-voice-settings">
+          <label>
+            Voice
+            <select id="queue-voice-select"></select>
+          </label>
+          <label>
+            Speed: <span id="queue-speed-value">1.0</span>x
+            <input type="range" id="queue-speed-slider" min="0.5" max="2" step="0.1" value="1">
+          </label>
+        </div>
+        <div class="queue-checkboxes">
+          <label>
+            <input type="checkbox" id="queue-auto-advance" checked>
+            Auto-advance
+          </label>
+          <label>
+            <input type="checkbox" id="queue-announce-title" checked>
+            Announce titles
+          </label>
+        </div>
       </div>
     </aside>
   </div>

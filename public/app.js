@@ -166,7 +166,6 @@ function updateArticleQueueButtons() {
   document.querySelectorAll('.add-to-queue-btn').forEach(btn => {
     const slug = btn.dataset.slug;
     const inQueue = queue.includes(slug);
-    btn.textContent = inQueue ? '✓' : '+';
     btn.classList.toggle('in-queue', inQueue);
     btn.title = inQueue ? 'Remove from queue' : 'Add to queue';
   });
@@ -317,8 +316,6 @@ const urlInput = document.getElementById('url-input');
 const saveBtn = document.getElementById('save-btn');
 const searchInput = document.getElementById('search-input');
 const filterBtns = document.querySelectorAll('.filter-btn');
-const digestEpubBtn = document.getElementById('digest-epub-btn');
-const digestKindleBtn = document.getElementById('digest-kindle-btn');
 const bookmarkletLink = document.getElementById('bookmarklet-link');
 const modal = document.getElementById('modal');
 const modalTitle = document.getElementById('modal-title');
@@ -507,7 +504,12 @@ function renderArticles() {
         </div>
         </a>
         <div class="article-actions">
-          <button class="add-to-queue-btn" data-slug="${a.slug}" title="Add to queue">+</button>
+          <button class="add-to-queue-btn icon-btn" data-slug="${a.slug}" title="Add to queue">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+            </svg>
+          </button>
           <button class="icon-btn archive-btn" data-slug="${a.slug}" data-folder="${a.folder}" title="Archive">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="21 8 21 21 3 21 3 8"/>
@@ -697,30 +699,6 @@ function setupEventListeners() {
     render();
   });
 
-  // Digest buttons
-  digestEpubBtn.addEventListener('click', () => {
-    window.location.href = '/api/digest/epub';
-  });
-
-  digestKindleBtn.addEventListener('click', async () => {
-    digestKindleBtn.disabled = true;
-    digestKindleBtn.textContent = 'Sending...';
-
-    try {
-      const res = await fetch('/api/digest/kindle', { method: 'POST' });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error);
-      }
-      alert('Sent to Kindle!');
-    } catch (err) {
-      alert('Error: ' + err.message);
-    } finally {
-      digestKindleBtn.disabled = false;
-      digestKindleBtn.textContent = 'Send to Kindle';
-    }
-  });
-
   // Modal
   modalCancel.addEventListener('click', hideModal);
 
@@ -790,6 +768,59 @@ function setupEventListeners() {
     saveQueue();
   });
 
+  // Queue voice and speed settings
+  setupQueueVoiceSettings();
+}
+
+// Setup voice selection and speed controls for queue TTS
+function setupQueueVoiceSettings() {
+  const voiceSelect = document.getElementById('queue-voice-select');
+  const speedSlider = document.getElementById('queue-speed-slider');
+  const speedValue = document.getElementById('queue-speed-value');
+
+  if (!voiceSelect || !speedSlider) return;
+
+  // Populate voices
+  function populateVoices() {
+    const voices = speechSynthesis.getVoices();
+    const englishVoices = voices.filter(v => v.lang.startsWith('en'));
+
+    voiceSelect.innerHTML = '';
+    englishVoices.forEach((voice, index) => {
+      const option = document.createElement('option');
+      option.value = index;
+      option.textContent = voice.name.replace('(Enhanced)', '').trim();
+      voiceSelect.appendChild(option);
+    });
+
+    // Restore saved voice
+    const savedVoice = localStorage.getItem('tts-voice');
+    if (savedVoice && voiceSelect.querySelector(`option[value="${savedVoice}"]`)) {
+      voiceSelect.value = savedVoice;
+    }
+  }
+
+  // Handle voices loaded asynchronously
+  if (speechSynthesis.getVoices().length > 0) {
+    populateVoices();
+  }
+  speechSynthesis.onvoiceschanged = populateVoices;
+
+  // Voice selection change
+  voiceSelect.addEventListener('change', (e) => {
+    localStorage.setItem('tts-voice', e.target.value);
+  });
+
+  // Speed slider
+  const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
+  speedSlider.value = savedRate;
+  speedValue.textContent = savedRate.toFixed(1);
+
+  speedSlider.addEventListener('input', (e) => {
+    const rate = parseFloat(e.target.value);
+    speedValue.textContent = rate.toFixed(1);
+    localStorage.setItem('tts-rate', rate.toString());
+  });
 }
 
 // Theme picker
