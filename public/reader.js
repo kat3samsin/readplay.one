@@ -884,7 +884,7 @@ function speakText(text, onEnd) {
   ttsUtterance = new SpeechSynthesisUtterance(text);
 
   // Get selected voice
-  const voiceSelect = document.getElementById('tts-voice');
+  const voiceSelect = document.getElementById('audio-voice');
   const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
   const selectedIndex = parseInt(voiceSelect?.value);
 
