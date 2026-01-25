@@ -375,6 +375,7 @@ function renderArticles() {
         </div>
         </a>
         <div class="article-actions">
+          <button class="add-to-queue-btn" data-slug="${a.slug}" title="Add to queue">+</button>
           <button class="icon-btn archive-btn" data-slug="${a.slug}" data-folder="${a.folder}" title="Archive">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="21 8 21 21 3 21 3 8"/>
@@ -445,6 +446,17 @@ function renderArticles() {
       }
     });
   });
+
+  // Add queue button handlers
+  articleList.querySelectorAll('.add-to-queue-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleQueue(btn.dataset.slug);
+    });
+  });
+
+  updateArticleQueueButtons();
 }
 
 // Bulk actions
