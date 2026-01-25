@@ -15,8 +15,8 @@ function capitalize(str) {
 function getFolderDisplayName(folder) {
   const displayNames = {
     'inbox': 'Inbox',
-    'read': 'Archive',
-    'later pile': 'Later Pile'
+    'read': 'Read',
+    'archived': 'Archived'
   };
   return displayNames[folder] || folder.charAt(0).toUpperCase() + folder.slice(1);
 }
@@ -28,7 +28,6 @@ const urlInput = document.getElementById('url-input');
 const saveBtn = document.getElementById('save-btn');
 const searchInput = document.getElementById('search-input');
 const filterBtns = document.querySelectorAll('.filter-btn');
-const newFolderBtn = document.getElementById('new-folder-btn');
 const digestEpubBtn = document.getElementById('digest-epub-btn');
 const digestKindleBtn = document.getElementById('digest-kindle-btn');
 const bookmarkletLink = document.getElementById('bookmarklet-link');
@@ -93,14 +92,6 @@ async function moveArticle(slug, folder) {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ folder })
-  });
-}
-
-async function createFolder(name) {
-  await fetch('/api/folders', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name })
   });
 }
 
@@ -252,8 +243,8 @@ function renderArticles() {
       e.stopPropagation();
       const slug = btn.dataset.slug;
       const currentFolder = btn.dataset.folder;
-      // Toggle between inbox and read (archive)
-      const newFolder = currentFolder === 'read' ? 'inbox' : 'read';
+      // Toggle between inbox and archived
+      const newFolder = currentFolder === 'archived' ? 'inbox' : 'archived';
       await moveArticle(slug, newFolder);
       await loadArticles();
       render();
@@ -379,18 +370,6 @@ function setupEventListeners() {
   searchInput.addEventListener('input', (e) => {
     searchQuery = e.target.value;
     render();
-  });
-
-  // New folder
-  newFolderBtn.addEventListener('click', () => {
-    showModal('New Folder', '<input type="text" id="folder-name" placeholder="Folder name...">', async () => {
-      const name = document.getElementById('folder-name').value.trim();
-      if (name) {
-        await createFolder(name);
-        await loadFolders();
-        render();
-      }
-    });
   });
 
   // Digest buttons

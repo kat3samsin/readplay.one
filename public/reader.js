@@ -11,8 +11,8 @@ function capitalize(str) {
 function getFolderDisplayName(folder) {
   const displayNames = {
     'inbox': 'Inbox',
-    'read': 'Archive',
-    'later pile': 'Later Pile'
+    'read': 'Read',
+    'archived': 'Archived'
   };
   return displayNames[folder] || folder.charAt(0).toUpperCase() + folder.slice(1);
 }

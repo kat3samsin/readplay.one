@@ -40,7 +40,7 @@ No build step required. No test framework currently configured.
 ## Storage Model
 
 Articles stored as markdown files at `./reading-list/{folder}/{slug}.md`:
-- Default folders: inbox, later pile, archive, read
+- Default folders: inbox, read, archived
 - Slug format: URL-safe title (50 chars) + base36 timestamp
 - YAML frontmatter contains: title, url, author, saved date, read status, word count, folder
 

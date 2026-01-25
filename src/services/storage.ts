@@ -9,7 +9,7 @@ import type { Article, ArticleMeta, SaveResult, UpdateResult } from '../types.js
 const READING_LIST_PATH = process.env.READING_LIST_PATH || './reading-list';
 
 export async function ensureFolders(): Promise<void> {
-  const folders = ['inbox', 'read'];
+  const folders = ['inbox', 'read', 'archived'];
   for (const folder of folders) {
     await fs.mkdir(path.join(READING_LIST_PATH, folder), { recursive: true });
   }
@@ -162,7 +162,7 @@ export async function getFolders(): Promise<string[]> {
       .filter(e => e.isDirectory())
       .map(e => e.name);
   } catch {
-    return ['inbox', 'archive'];
+    return ['inbox', 'read', 'archived'];
   }
 }
 

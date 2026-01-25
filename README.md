@@ -8,7 +8,7 @@ A self-hosted read-later application with Obsidian-compatible markdown storage. 
 
 - **Save articles** via bookmarklet or Chrome extension
 - **Obsidian-compatible** - Articles stored as markdown files with YAML frontmatter
-- **Folder organization** - Inbox, Later Pile, Archive, Read (plus custom folders)
+- **Folder organization** - Inbox, Read, Archived
 - **Rich reader** - Text-to-speech, font customization, automatic table of contents, text highlighting
 - **EPUB export** - Download individual articles or all unread as a digest
 - **Kindle delivery** - Send articles directly to your Kindle via email

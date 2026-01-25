@@ -142,7 +142,7 @@ router.post('/articles/bulk', async (req: Request, res: Response) => {
           await deleteArticle(slug);
           results.success++;
         } else if (action === 'archive') {
-          await updateArticle(slug, { folder: 'read', read: true });
+          await updateArticle(slug, { folder: 'archived', read: true });
           results.success++;
         } else if (action === 'move' && folder) {
           await updateArticle(slug, { folder });
