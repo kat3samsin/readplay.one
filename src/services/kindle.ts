@@ -38,7 +38,7 @@ export async function sendToKindle(epubBuffer: Buffer, filename: string): Promis
     from: SENDER_EMAIL || process.env.SMTP_USER,
     to: KINDLE_EMAIL,
     subject: 'convert',
-    text: 'Sent from readlatr',
+    text: 'Sent from sqrl',
     attachments: [
       {
         filename: filename,

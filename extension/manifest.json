@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Save to readlatr",
+  "name": "Save to sqrl",
   "version": "1.0",
-  "description": "Save articles to your self-hosted readlatr app",
+  "description": "Save articles to your self-hosted sqrl app",
   "permissions": ["activeTab", "scripting"],
   "action": {
-    "default_title": "Save to readlatr",
+    "default_title": "Save to sqrl",
     "default_icon": {
       "16": "icon16.png",
       "48": "icon48.png",

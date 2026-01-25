@@ -1,4 +1,6 @@
-# readlatr
+# sqrl
+
+**S**imple **Q**ueue, **R**ead **L**ater
 
 A self-hosted read-later application with Obsidian-compatible markdown storage. Save articles from the web, organize them into folders, and read them later with a distraction-free reader. Export to EPUB or send directly to your Kindle.
 
@@ -16,8 +18,8 @@ A self-hosted read-later application with Obsidian-compatible markdown storage. 
 ## Installation
 
 ```bash
-git clone https://github.com/yourusername/readlatr.git
-cd readlatr
+git clone https://github.com/yourusername/sqrl.git
+cd sqrl
 npm install
 ```
 
