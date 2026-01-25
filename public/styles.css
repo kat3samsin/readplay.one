@@ -13,6 +13,8 @@
   --color-surface: #e8e5df;
   --color-danger: #dc2626;
   --color-success: #16a34a;
+  --acorn-body: #D2B48C;
+  --acorn-cap: #8B4513;
 }
 
 /* Theme: Claude Code (Dark) */
@@ -24,6 +26,8 @@
   --color-bg: #18181B;
   --color-border: #3F3F46;
   --color-surface: #27272A;
+  --acorn-body: #E8956E;
+  --acorn-cap: #D97757;
 }
 
 /* Theme: One Dark Pro */
@@ -35,6 +39,8 @@
   --color-bg: #282C34;
   --color-border: #3E4451;
   --color-surface: #21252B;
+  --acorn-body: #98C379;
+  --acorn-cap: #61AFEF;
 }
 
 /* Theme: Dracula */
@@ -46,6 +52,8 @@
   --color-bg: #282A36;
   --color-border: #44475A;
   --color-surface: #21222C;
+  --acorn-body: #FFB86C;
+  --acorn-cap: #BD93F9;
 }
 
 /* Theme: GitHub Dark */
@@ -57,6 +65,8 @@
   --color-bg: #0D1117;
   --color-border: #30363D;
   --color-surface: #161B22;
+  --acorn-body: #7EE787;
+  --acorn-cap: #58A6FF;
 }
 
 /* Theme: Monokai */
@@ -68,6 +78,8 @@
   --color-bg: #272822;
   --color-border: #3E3D32;
   --color-surface: #1E1F1C;
+  --acorn-body: #A6E22E;
+  --acorn-cap: #F92672;
 }
 
 /* Theme: Nord */
@@ -79,6 +91,8 @@
   --color-bg: #2E3440;
   --color-border: #3B4252;
   --color-surface: #252932;
+  --acorn-body: #A3BE8C;
+  --acorn-cap: #5E81AC;
 }
 
 * {
