@@ -2343,19 +2343,11 @@ a:hover {
   stroke: var(--color-bg);
 }
 
-/* Queue voice settings */
+/* Queue voice settings - two rows */
 .queue-voice-settings {
   display: flex;
-  flex-direction: column;
   gap: 0.75rem;
-}
-
-.queue-checkboxes {
-  display: flex;
-  gap: 1rem;
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--color-border);
+  align-items: flex-end;
 }
 
 .queue-voice-settings label {
@@ -2364,6 +2356,15 @@ a:hover {
   gap: 0.25rem;
   font-size: 0.75rem;
   color: var(--color-text-secondary);
+  flex: 1;
+}
+
+.queue-checkboxes {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border);
 }
 
 .queue-voice-settings select,
