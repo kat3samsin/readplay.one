@@ -40,6 +40,11 @@ let readingProgress = {
   percentage: 0
 };
 
+// Debounced progress save state
+let lastSavedElementIndex = -1;
+let progressSaveInterval = null;
+const PROGRESS_SAVE_INTERVAL_MS = 15000; // 15 seconds
+
 // Initialize
 async function init() {
   if (!slug) {
@@ -119,6 +124,9 @@ function renderArticle() {
 
   // Set up reading progress tracking
   setupReadingProgressObserver();
+
+  // Start debounced progress saving (every 15s if changed)
+  startProgressSaveInterval();
 
   // Generate TOC from actual headings in the rendered content
   generateTocFromHeadings();
@@ -234,6 +242,58 @@ function getReadingProgress() {
 
 // Expose reading progress for later tasks
 window.getReadingProgress = getReadingProgress;
+
+// Save reading progress to server (debounced)
+async function saveReadingProgress() {
+  const currentIndex = readingProgress.currentIndex;
+
+  // Only save if element index has changed since last save
+  if (currentIndex === lastSavedElementIndex) {
+    return;
+  }
+
+  // Don't save if no progress yet (still at start)
+  if (currentIndex === 0 && lastSavedElementIndex === -1) {
+    // Check if user has actually scrolled (not just page load)
+    if (window.scrollY < 100) {
+      return;
+    }
+  }
+
+  try {
+    await updateArticle({
+      progress: {
+        elementIndex: currentIndex,
+        percent: readingProgress.percentage,
+        ttsIndex: currentIndex // Initially same as elementIndex; Task 6 will separate TTS tracking
+      }
+    });
+    lastSavedElementIndex = currentIndex;
+  } catch (err) {
+    console.error('Failed to save reading progress:', err);
+  }
+}
+
+// Start the progress save interval
+function startProgressSaveInterval() {
+  // Clear any existing interval
+  if (progressSaveInterval) {
+    clearInterval(progressSaveInterval);
+  }
+
+  // Save progress every 15 seconds if changed
+  progressSaveInterval = setInterval(saveReadingProgress, PROGRESS_SAVE_INTERVAL_MS);
+}
+
+// Stop the progress save interval and do a final save
+function stopProgressSaveInterval() {
+  if (progressSaveInterval) {
+    clearInterval(progressSaveInterval);
+    progressSaveInterval = null;
+  }
+  // Final save when stopping
+  saveReadingProgress();
+}
 
 // Strip embedded TOC from markdown content
 function stripEmbeddedToc(md) {
@@ -709,10 +769,20 @@ function setupEventListeners() {
     }
   });
 
-  // Stop TTS when navigating away
+  // Stop TTS and save progress when navigating away
   window.addEventListener('beforeunload', () => {
     if (ttsPlaying) {
       speechSynthesis.cancel();
+    }
+    // Final save of reading progress
+    stopProgressSaveInterval();
+  });
+
+  // Save progress when tab becomes hidden (user switches tabs or minimizes)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      // Save progress immediately when tab becomes hidden
+      saveReadingProgress();
     }
   });
 
