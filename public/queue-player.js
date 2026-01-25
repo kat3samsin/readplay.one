@@ -125,6 +125,10 @@ function speakText(text, onEnd) {
   };
 
   utterance.onerror = (e) => {
+    // Don't stop on 'interrupted' error (caused by cancel/skip)
+    if (e.error === 'interrupted' || queuePlayerState.skipping) {
+      return;
+    }
     console.error('TTS error:', e);
     stopQueuePlayback();
   };
@@ -169,15 +173,19 @@ function goToPreviousArticle() {
     speechSynthesis.cancel();
     queuePlayerState.currentIndex--;
     playCurrentArticle();
+    queuePlayerState.skipping = false;
   }
 }
 
 // Go to next article
 function goToNextArticle() {
-  queuePlayerState.skipping = true;
-  speechSynthesis.cancel();
-  queuePlayerState.currentIndex++;
-  playCurrentArticle();
+  if (queuePlayerState.currentIndex < queuePlayerState.articles.length - 1) {
+    queuePlayerState.skipping = true;
+    speechSynthesis.cancel();
+    queuePlayerState.currentIndex++;
+    playCurrentArticle();
+    queuePlayerState.skipping = false;
+  }
 }
 
 // Stop playback
