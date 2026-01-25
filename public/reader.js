@@ -203,7 +203,8 @@ function setupReadingProgressObserver() {
       }
     },
     {
-      // Observe elements in the top 30% of the viewport
+      // -70% bottom margin means only the top 30% of the viewport triggers intersection.
+      // This focuses reading position detection on where users typically read (top of screen).
       rootMargin: '0px 0px -70% 0px',
       threshold: [0, 0.1, 0.5, 1]
     }
@@ -219,7 +220,7 @@ function setupReadingProgressObserver() {
 function updateReadingProgress(currentIndex) {
   readingProgress.currentIndex = currentIndex;
   readingProgress.percentage = readingProgress.totalElements > 0
-    ? Math.round((currentIndex / readingProgress.totalElements) * 100)
+    ? Math.round(((currentIndex + 1) / readingProgress.totalElements) * 100)
     : 0;
 
   // Clamp percentage to 0-100
