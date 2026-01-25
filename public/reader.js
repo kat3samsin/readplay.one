@@ -107,6 +107,9 @@ function renderArticle() {
   const cleanContent = stripEmbeddedToc(article.content);
   contentEl.innerHTML = markdownToHtml(cleanContent);
 
+  // Index content elements for stable position tracking
+  indexContentElements();
+
   // Generate TOC from actual headings in the rendered content
   generateTocFromHeadings();
 
@@ -122,6 +125,15 @@ function renderArticle() {
 
   // Apply saved font preferences
   applyFontPreferences();
+}
+
+// Index content elements for stable position tracking
+// Assigns data-index="0", data-index="1", etc. to each paragraph, heading, and list element
+function indexContentElements() {
+  const elements = contentEl.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li');
+  elements.forEach((el, index) => {
+    el.setAttribute('data-index', index.toString());
+  });
 }
 
 // Strip embedded TOC from markdown content
