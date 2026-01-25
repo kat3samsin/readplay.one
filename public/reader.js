@@ -33,6 +33,13 @@ const deleteBtn = document.getElementById('delete-btn');
 
 let article = null;
 
+// Reading progress tracking state
+let readingProgress = {
+  currentIndex: 0,
+  totalElements: 0,
+  percentage: 0
+};
+
 // Initialize
 async function init() {
   if (!slug) {
@@ -110,6 +117,9 @@ function renderArticle() {
   // Index content elements for stable position tracking
   indexContentElements();
 
+  // Set up reading progress tracking
+  setupReadingProgressObserver();
+
   // Generate TOC from actual headings in the rendered content
   generateTocFromHeadings();
 
@@ -134,7 +144,95 @@ function indexContentElements() {
   elements.forEach((el, index) => {
     el.setAttribute('data-index', index.toString());
   });
+
+  // Update total elements count for progress tracking
+  readingProgress.totalElements = elements.length;
 }
+
+// Reading progress observer
+let readingProgressObserver = null;
+
+// Set up Intersection Observer to track which element is at the top of the viewport
+function setupReadingProgressObserver() {
+  // Clean up any existing observer
+  if (readingProgressObserver) {
+    readingProgressObserver.disconnect();
+  }
+
+  const elements = contentEl.querySelectorAll('[data-index]');
+  if (elements.length === 0) return;
+
+  // Track which elements are currently visible
+  const visibleElements = new Map();
+
+  // Create observer with threshold at the top portion of the viewport
+  // rootMargin: negative bottom margin means we only care about elements in the top part
+  readingProgressObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const index = parseInt(entry.target.getAttribute('data-index'), 10);
+
+        if (entry.isIntersecting) {
+          // Store the element with its bounding rect top position
+          visibleElements.set(index, entry.boundingClientRect.top);
+        } else {
+          visibleElements.delete(index);
+        }
+      });
+
+      // Find the topmost visible element (smallest index among visible, or closest to top)
+      if (visibleElements.size > 0) {
+        // Get the element closest to the top of the viewport (smallest positive top, or largest negative)
+        let topmostIndex = -1;
+        let closestToTop = Infinity;
+
+        visibleElements.forEach((top, index) => {
+          // We want the element that's closest to the top of the reading area
+          // Prefer elements that are at or just below the top (small positive values)
+          // but also consider elements that are slightly above (small negative values)
+          const distanceFromTop = Math.abs(top);
+          if (distanceFromTop < closestToTop || (distanceFromTop === closestToTop && index < topmostIndex)) {
+            closestToTop = distanceFromTop;
+            topmostIndex = index;
+          }
+        });
+
+        if (topmostIndex >= 0) {
+          updateReadingProgress(topmostIndex);
+        }
+      }
+    },
+    {
+      // Observe elements in the top 30% of the viewport
+      rootMargin: '0px 0px -70% 0px',
+      threshold: [0, 0.1, 0.5, 1]
+    }
+  );
+
+  // Observe all indexed elements
+  elements.forEach((el) => {
+    readingProgressObserver.observe(el);
+  });
+}
+
+// Update reading progress state
+function updateReadingProgress(currentIndex) {
+  readingProgress.currentIndex = currentIndex;
+  readingProgress.percentage = readingProgress.totalElements > 0
+    ? Math.round((currentIndex / readingProgress.totalElements) * 100)
+    : 0;
+
+  // Clamp percentage to 0-100
+  readingProgress.percentage = Math.max(0, Math.min(100, readingProgress.percentage));
+}
+
+// Get current reading progress (for use by other tasks/modules)
+function getReadingProgress() {
+  return { ...readingProgress };
+}
+
+// Expose reading progress for later tasks
+window.getReadingProgress = getReadingProgress;
 
 // Strip embedded TOC from markdown content
 function stripEmbeddedToc(md) {
@@ -1002,6 +1100,9 @@ function prepareSentences() {
 
   // Re-index elements after TTS wrapping modified the DOM
   indexContentElements();
+
+  // Re-setup observer since DOM was modified
+  setupReadingProgressObserver();
 }
 
 function speakNextSentence() {
