@@ -172,6 +172,17 @@ function updateArticleQueueButtons() {
   });
 }
 
+// Toggle queue drawer visibility
+function toggleQueueDrawer() {
+  const drawer = document.getElementById('queue-drawer');
+  drawer?.classList.toggle('hidden');
+}
+
+// Close queue drawer
+function closeQueueDrawer() {
+  document.getElementById('queue-drawer')?.classList.add('hidden');
+}
+
 // Keep lowercase for branding
 function capitalize(str) {
   return str;
@@ -208,6 +219,15 @@ async function init() {
   await Promise.all([loadFolders(), loadArticles(), loadBookmarklet()]);
   render();
   setupEventListeners();
+
+  loadQueue();
+  updateQueueUI();
+
+  // Restore settings checkboxes
+  const autoAdvanceEl = document.getElementById('queue-auto-advance');
+  const announceTitleEl = document.getElementById('queue-announce-title');
+  if (autoAdvanceEl) autoAdvanceEl.checked = queueSettings.autoAdvance;
+  if (announceTitleEl) announceTitleEl.checked = queueSettings.announceTitle;
 }
 
 // API calls
@@ -628,6 +648,39 @@ function setupEventListeners() {
 
   // Mobile sidebar
   setupMobileSidebar();
+
+  // Queue drawer toggle
+  document.getElementById('queue-toggle')?.addEventListener('click', toggleQueueDrawer);
+  document.getElementById('queue-close')?.addEventListener('click', closeQueueDrawer);
+
+  // Queue actions
+  document.getElementById('queue-clear')?.addEventListener('click', () => {
+    if (confirm('Clear all items from queue?')) {
+      clearQueue();
+    }
+  });
+
+  document.getElementById('queue-epub')?.addEventListener('click', downloadQueueEpub);
+  document.getElementById('queue-kindle')?.addEventListener('click', sendQueueToKindle);
+  document.getElementById('queue-play')?.addEventListener('click', startQueuePlayback);
+
+  // Queue settings
+  document.getElementById('queue-auto-advance')?.addEventListener('change', (e) => {
+    queueSettings.autoAdvance = e.target.checked;
+    saveQueue();
+  });
+
+  document.getElementById('queue-announce-title')?.addEventListener('change', (e) => {
+    queueSettings.announceTitle = e.target.checked;
+    saveQueue();
+  });
+
+  // Close drawer on escape (add to existing keydown handler or create new one)
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeQueueDrawer();
+    }
+  });
 }
 
 // Theme picker
