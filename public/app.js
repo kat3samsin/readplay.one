@@ -90,6 +90,88 @@ function pulseBadge() {
   }
 }
 
+// Update all queue UI elements
+function updateQueueUI() {
+  updateQueueBadge();
+  updateQueueDrawer();
+  updateQueueButtons();
+  updateArticleQueueButtons();
+}
+
+// Update badge count
+function updateQueueBadge() {
+  const badge = document.getElementById('queue-badge');
+  const count = document.getElementById('queue-count');
+
+  if (badge) {
+    badge.textContent = queue.length;
+    badge.classList.toggle('hidden', queue.length === 0);
+  }
+  if (count) {
+    count.textContent = `(${queue.length})`;
+  }
+}
+
+// Update queue drawer list
+function updateQueueDrawer() {
+  const list = document.getElementById('queue-list');
+  if (!list) return;
+
+  if (queue.length === 0) {
+    list.innerHTML = '<div class="queue-empty">No articles in queue. Click + on articles to add them.</div>';
+    return;
+  }
+
+  // Get article data for queued items
+  const queuedArticles = queue.map(slug => articles.find(a => a.slug === slug)).filter(Boolean);
+
+  list.innerHTML = queuedArticles.map((article, index) => {
+    const domain = new URL(article.url).hostname.replace('www.', '');
+    const readTime = Math.ceil(article.word_count / 200);
+    return `
+      <div class="queue-item" data-slug="${article.slug}" data-index="${index}" draggable="true">
+        <span class="queue-item-drag">☰</span>
+        <div class="queue-item-info">
+          <div class="queue-item-title">${escapeHtml(article.title)}</div>
+          <div class="queue-item-meta">${domain} · ${readTime} min</div>
+        </div>
+        <button class="queue-item-remove" data-slug="${article.slug}" aria-label="Remove from queue">&times;</button>
+      </div>
+    `;
+  }).join('');
+
+  // Add event listeners for remove buttons
+  list.querySelectorAll('.queue-item-remove').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeFromQueue(btn.dataset.slug);
+    });
+  });
+
+  // Add drag-and-drop handlers
+  setupQueueDragDrop();
+}
+
+// Update queue action buttons disabled state
+function updateQueueButtons() {
+  const hasItems = queue.length > 0;
+  document.getElementById('queue-play')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-epub')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-kindle')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-clear')?.toggleAttribute('disabled', !hasItems);
+}
+
+// Update add-to-queue buttons on article cards
+function updateArticleQueueButtons() {
+  document.querySelectorAll('.add-to-queue-btn').forEach(btn => {
+    const slug = btn.dataset.slug;
+    const inQueue = queue.includes(slug);
+    btn.textContent = inQueue ? '✓' : '+';
+    btn.classList.toggle('in-queue', inQueue);
+    btn.title = inQueue ? 'Remove from queue' : 'Add to queue';
+  });
+}
+
 // Keep lowercase for branding
 function capitalize(str) {
   return str;
