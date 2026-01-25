@@ -153,16 +153,19 @@
           <span id="queue-now-playing">Now playing...</span>
         </div>
         <div class="queue-player-controls">
-          <button id="queue-player-play" class="audio-btn hidden">
+          <button id="queue-player-back" class="audio-btn secondary" title="Previous">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4"/><line x1="5" y1="5" x2="5" y2="19" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+          <button id="queue-player-play" class="audio-btn hidden" title="Play">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
           </button>
-          <button id="queue-player-pause" class="audio-btn">
+          <button id="queue-player-pause" class="audio-btn" title="Pause">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
           </button>
-          <button id="queue-player-skip" class="audio-btn secondary">
+          <button id="queue-player-forward" class="audio-btn secondary" title="Next">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/></svg>
           </button>
-          <button id="queue-player-stop" class="audio-btn secondary">
+          <button id="queue-player-stop" class="audio-btn secondary" title="Stop">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>
           </button>
         </div>

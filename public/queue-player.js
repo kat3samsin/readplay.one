@@ -162,8 +162,18 @@ function resumeQueuePlayback() {
   updatePlayerControls();
 }
 
-// Skip to next article
-function skipToNextArticle() {
+// Go to previous article
+function goToPreviousArticle() {
+  if (queuePlayerState.currentIndex > 0) {
+    queuePlayerState.skipping = true;
+    speechSynthesis.cancel();
+    queuePlayerState.currentIndex--;
+    playCurrentArticle();
+  }
+}
+
+// Go to next article
+function goToNextArticle() {
   queuePlayerState.skipping = true;
   speechSynthesis.cancel();
   queuePlayerState.currentIndex++;
@@ -226,9 +236,10 @@ function unhighlightAllQueueItems() {
 
 // Setup player event listeners
 function setupQueuePlayerListeners() {
+  document.getElementById('queue-player-back')?.addEventListener('click', goToPreviousArticle);
   document.getElementById('queue-player-play')?.addEventListener('click', resumeQueuePlayback);
   document.getElementById('queue-player-pause')?.addEventListener('click', pauseQueuePlayback);
-  document.getElementById('queue-player-skip')?.addEventListener('click', skipToNextArticle);
+  document.getElementById('queue-player-forward')?.addEventListener('click', goToNextArticle);
   document.getElementById('queue-player-stop')?.addEventListener('click', stopQueuePlayback);
 }
 
