@@ -5,13 +5,14 @@ export interface Article {
   content: string;
   textContent?: string;
   excerpt?: string;
-  wordCount: number;
+  wordCount?: number;
   publishedDate?: string | null;
   saved?: string;
   read?: boolean;
   word_count?: number;
   folder?: string;
   slug?: string;
+  source?: string;  // twitter, reddit, web
 }
 
 export interface ArticleMeta {
