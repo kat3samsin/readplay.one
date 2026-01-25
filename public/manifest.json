@@ -1,11 +1,11 @@
 {
-  "name": "readlatr",
-  "short_name": "readlatr",
-  "description": "Self-hosted read-later app",
+  "name": "sqrl",
+  "short_name": "sqrl",
+  "description": "Stash now. Read later.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#1a1a2e",
+  "background_color": "#F0EEE9",
+  "theme_color": "#D97757",
   "orientation": "any",
   "icons": [
     {

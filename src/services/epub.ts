@@ -33,18 +33,19 @@ export async function generateEpub(
 ): Promise<Buffer> {
   const options = {
     title: article.title,
-    author: article.author || 'Unknown',
+    author: article.author || '',
     css: epubCss,
-    tocTitle: true,
     tocInTOC: false,
     prependChapterTitles: false,
+    appendChapterTitles: false,
     ignoreFailedDownloads: true
   };
 
+  const authorLine = article.author ? `<p><em>By ${article.author}</em></p>\n` : '';
   const content = [
     {
       title: article.title,
-      content: `<h1>${article.title}</h1>\n${article.content}`,
+      content: `<h1>${article.title}</h1>\n${authorLine}${article.content}`,
       excludeFromToc: true,
       beforeToc: true
     }
