@@ -1433,28 +1433,22 @@ a:hover {
 }
 
 
-/* TTS sentence spans */
-.tts-sentence {
-  transition: background-color 0.2s ease;
+/* TTS word highlighting */
+.tts-word {
+  transition: background-color 0.1s ease, color 0.1s ease;
+  border-radius: 0.15em;
 }
 
-/* TTS speaking highlight - full width */
-.tts-sentence.tts-speaking {
-  background-color: rgba(217, 119, 87, 0.2);
-  display: block;
-  margin-left: -2rem;
-  margin-right: -2rem;
-  padding: 0.375rem 2rem;
-  border-left: 3px solid var(--color-accent);
+.tts-word.tts-speaking {
+  background-color: var(--color-accent);
+  color: white;
+  padding: 0.05em 0.1em;
+  margin: -0.05em -0.1em;
 }
 
-[data-theme="claude-code"] .tts-sentence.tts-speaking,
-[data-theme="one-dark"] .tts-sentence.tts-speaking,
-[data-theme="dracula"] .tts-sentence.tts-speaking,
-[data-theme="github-dark"] .tts-sentence.tts-speaking,
-[data-theme="monokai"] .tts-sentence.tts-speaking,
-[data-theme="nord"] .tts-sentence.tts-speaking {
-  background-color: rgba(217, 119, 87, 0.3);
+[data-theme="default"] .tts-word.tts-speaking {
+  background-color: #d97757;
+  color: white;
 }
 
 /* Highlights */

@@ -922,6 +922,7 @@ window.startTTSFromHeading = startTTSFromHeading;
 
 function prepareSentences() {
   ttsSentences = [];
+  let wordIndex = 0;
 
   const elements = contentEl.querySelectorAll('p, h1, h2, h3, h4, li, blockquote');
 
@@ -929,16 +930,28 @@ function prepareSentences() {
     const text = el.textContent || '';
     const sentences = text.match(/[^.!?]*[.!?]+[\s]*/g) || [text];
 
-    sentences.forEach((sentence, i) => {
+    sentences.forEach((sentence) => {
       const trimmed = sentence.trim();
       if (trimmed.length > 0) {
+        // Split into words, keeping track of positions
+        const words = [];
+        let charOffset = 0;
+        trimmed.replace(/\S+/g, (word, offset) => {
+          words.push({
+            id: `tts-word-${wordIndex++}`,
+            text: word,
+            charOffset: offset
+          });
+          return word;
+        });
+
         const spanId = `tts-sentence-${ttsSentences.length}`;
-        ttsSentences.push({ id: spanId, text: trimmed, element: el });
+        ttsSentences.push({ id: spanId, text: trimmed, element: el, words });
       }
     });
   });
 
-  // Wrap sentences in the DOM
+  // Wrap words in the DOM
   elements.forEach(el => {
     const text = el.textContent || '';
     const sentences = text.match(/[^.!?]*[.!?]+[\s]*/g) || [text];
@@ -954,7 +967,15 @@ function prepareSentences() {
           const idx = remaining.indexOf(trimmed);
           if (idx !== -1) {
             newHtml += remaining.substring(0, idx);
-            newHtml += `<span class="tts-sentence" id="${sentenceData.id}">${trimmed}</span>`;
+            // Wrap each word in a span
+            let sentenceHtml = trimmed;
+            // Process words in reverse to maintain positions
+            [...sentenceData.words].reverse().forEach(word => {
+              const before = sentenceHtml.substring(0, word.charOffset);
+              const after = sentenceHtml.substring(word.charOffset + word.text.length);
+              sentenceHtml = before + `<span class="tts-word" id="${word.id}">${word.text}</span>` + after;
+            });
+            newHtml += `<span class="tts-sentence" id="${sentenceData.id}">${sentenceHtml}</span>`;
             remaining = remaining.substring(idx + trimmed.length);
           }
         }
@@ -974,9 +995,14 @@ function speakNextSentence() {
     return;
   }
 
-  highlightCurrentSentence();
-
   const current = ttsSentences[ttsCurrentIndex];
+
+  // Scroll sentence into view
+  const sentenceEl = document.getElementById(current.id);
+  if (sentenceEl) {
+    sentenceEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
   ttsUtterance = new SpeechSynthesisUtterance(current.text);
 
   const voiceSelect = document.getElementById('audio-voice');
@@ -998,7 +1024,34 @@ function speakNextSentence() {
   ttsUtterance.rate = savedRate;
   ttsUtterance.pitch = 1.0;
 
+  // Word-by-word highlighting using boundary events
+  ttsUtterance.onboundary = (event) => {
+    if (event.name === 'word') {
+      // Remove previous word highlight
+      document.querySelectorAll('.tts-word.tts-speaking').forEach(el => {
+        el.classList.remove('tts-speaking');
+      });
+
+      // Find the word at this character position
+      const charIndex = event.charIndex;
+      const word = current.words.find(w =>
+        charIndex >= w.charOffset && charIndex < w.charOffset + w.text.length
+      );
+
+      if (word) {
+        const wordEl = document.getElementById(word.id);
+        if (wordEl) {
+          wordEl.classList.add('tts-speaking');
+        }
+      }
+    }
+  };
+
   ttsUtterance.onend = () => {
+    // Clear word highlight
+    document.querySelectorAll('.tts-word.tts-speaking').forEach(el => {
+      el.classList.remove('tts-speaking');
+    });
     ttsCurrentIndex++;
     if (ttsPlaying && !ttsPaused) {
       speakNextSentence();
@@ -1009,23 +1062,6 @@ function speakNextSentence() {
   speechSynthesis.speak(ttsUtterance);
 }
 
-function highlightCurrentSentence() {
-  // Remove previous highlight
-  document.querySelectorAll('.tts-sentence.tts-speaking').forEach(el => {
-    el.classList.remove('tts-speaking');
-  });
-
-  if (ttsCurrentIndex < ttsSentences.length) {
-    const current = ttsSentences[ttsCurrentIndex];
-    const sentenceEl = document.getElementById(current.id);
-
-    if (sentenceEl) {
-      sentenceEl.classList.add('tts-speaking');
-      sentenceEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }
-}
-
 function stopTTS() {
   speechSynthesis.cancel();
   ttsUtterance = null;
@@ -1033,8 +1069,8 @@ function stopTTS() {
   ttsPlaying = false;
   ttsPaused = false;
 
-  // Remove all highlights
-  document.querySelectorAll('.tts-sentence.tts-speaking').forEach(el => {
+  // Remove all highlights (sentences and words)
+  document.querySelectorAll('.tts-speaking').forEach(el => {
     el.classList.remove('tts-speaking');
   });
 
