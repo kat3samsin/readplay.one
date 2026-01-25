@@ -752,7 +752,10 @@ function setupEventListeners() {
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hideModal();
+    if (e.key === 'Escape') {
+      hideModal();
+      closeQueueDrawer();
+    }
   });
 
   // Theme picker
@@ -787,12 +790,6 @@ function setupEventListeners() {
     saveQueue();
   });
 
-  // Close drawer on escape (add to existing keydown handler or create new one)
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closeQueueDrawer();
-    }
-  });
 }
 
 // Theme picker
