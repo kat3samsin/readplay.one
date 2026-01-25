@@ -817,6 +817,45 @@ a:hover {
   font-size: 0.6875rem;
 }
 
+/* TOC item with play button */
+.toc-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.toc-item a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toc-play-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  border-radius: 50%;
+  opacity: 0;
+  transition: all 0.15s;
+}
+
+.toc-item:hover .toc-play-btn {
+  opacity: 1;
+}
+
+.toc-play-btn:hover {
+  color: var(--color-accent);
+  background: var(--color-surface);
+}
+
 @media (max-width: 1024px) {
   .toc-sidebar {
     display: none;
@@ -1757,13 +1796,64 @@ a:hover {
 #audio-speed-label {
   font-size: 0.75rem;
   color: var(--color-text-primary);
-  min-width: 2rem;
+  min-width: 2.5rem;
   text-align: center;
+}
+
+.audio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 60px;
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.audio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  background: var(--color-accent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.audio-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--color-accent);
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
 }
 
 /* Add padding to content for audio player */
 .reader-body .reader-content {
   padding-bottom: 5rem;
+}
+
+/* Audio loading indicator */
+.audio-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-accent);
+}
+
+.audio-loading.hidden {
+  display: none;
+}
+
+.audio-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
 }
 
 @media (max-width: 768px) {

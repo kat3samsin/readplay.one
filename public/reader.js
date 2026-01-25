@@ -201,11 +201,35 @@ function generateTocFromHeadings() {
     tocItems.push({ text, id, level });
   });
 
-  // Render TOC
+  // Render TOC with play buttons
   nav.innerHTML = tocItems.map(item => {
     const className = item.level >= 3 ? `toc-h${item.level}` : '';
-    return `<a href="#${item.id}" class="${className}">${item.text}</a>`;
+    return `<div class="toc-item">
+      <a href="#${item.id}" class="${className}">${item.text}</a>
+      <button class="toc-play-btn" data-heading="${item.id}" title="Play from here" aria-label="Play from ${item.text}">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
+      </button>
+    </div>`;
   }).join('');
+
+  // Add click handlers for play buttons
+  nav.querySelectorAll('.toc-play-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const headingId = btn.dataset.heading;
+      if (headingId) {
+        // Activate this TOC item
+        nav.querySelectorAll('a').forEach(link => {
+          link.classList.toggle('active', link.getAttribute('href') === `#${headingId}`);
+        });
+        // Start TTS from this heading
+        if (window.startTTSFromHeading) {
+          window.startTTSFromHeading(headingId);
+        }
+      }
+    });
+  });
 
   sidebar.classList.remove('hidden');
   layout?.classList.add('has-toc');
@@ -243,6 +267,9 @@ function setupTocHighlight() {
       return;
     }
 
+    // If TTS is playing, don't auto-update (TTS scrolls the page)
+    if (ttsPlaying) return;
+
     // Find the current section based on scroll position
     let current = headings[0].id; // Default to first
 
@@ -265,11 +292,23 @@ function setupTocHighlight() {
       clickedId = id;
       setActive(id);
 
-      // Clear the click lock after scroll animation completes
+      // Clear the click lock after scroll animation completes and target is in view
       clearTimeout(clickTimeout);
       clickTimeout = setTimeout(() => {
-        clickedId = null;
-      }, 1000);
+        // Only release if target heading is actually visible at top
+        const targetHeading = document.getElementById(clickedId);
+        if (targetHeading) {
+          const rect = targetHeading.getBoundingClientRect();
+          if (rect.top >= 0 && rect.top <= 200) {
+            clickedId = null;
+          } else {
+            // Still scrolling, wait more
+            clickTimeout = setTimeout(() => { clickedId = null; }, 500);
+          }
+        } else {
+          clickedId = null;
+        }
+      }, 800);
     });
   });
 
@@ -655,12 +694,13 @@ function setupReadingOptions() {
 }
 
 // TTS (Text-to-Speech)
-let ttsUtterance = null;
 let ttsPlaying = false;
 let ttsPaused = false;
+let ttsSentences = [];
+let ttsCurrentIndex = 0;
+let ttsUtterance = null;
 
 function setupTTS() {
-  // Docked player controls
   const audioPlay = document.getElementById('audio-play');
   const audioPause = document.getElementById('audio-pause');
   const audioStop = document.getElementById('audio-stop');
@@ -670,48 +710,90 @@ function setupTTS() {
   const audioSpeedLabel = document.getElementById('audio-speed-label');
   const audioStatus = document.getElementById('audio-status');
 
+  // Check TTS support
   if (!('speechSynthesis' in window)) {
     document.getElementById('audio-player-bar')?.classList.add('hidden');
     return;
   }
 
-  // Populate voice list
-  function loadVoices() {
+  // Preferred browser voices (natural-sounding, including premium/enhanced)
+  const PREFERRED_BROWSER_VOICES = [
+    // Premium/Enhanced voices (highest quality) - match by suffix
+    'Premium',
+    'Enhanced',
+    // Explicit premium voice names
+    'Ava',
+    'Zoe',
+    'Allison',
+    'Susan',
+    // Standard high-quality voices
+    'Samantha',           // macOS US female
+    'Daniel',             // macOS UK male
+    'Karen',              // macOS AU female
+    'Moira',              // macOS IE female
+    'Tessa',              // macOS ZA female
+    'Microsoft Zira',     // Windows US female
+    'Microsoft David',    // Windows US male
+    'Google US English',  // Chrome
+    'Google UK English',  // Chrome
+  ];
+
+  function loadBrowserVoices() {
+    if (!('speechSynthesis' in window)) return;
+
     const voices = speechSynthesis.getVoices();
     const englishVoices = voices.filter(v => v.lang.startsWith('en'));
 
+    // Filter to preferred voices only, maintaining original index for playback
+    const preferredVoices = englishVoices
+      .map((v, originalIndex) => ({ voice: v, originalIndex }))
+      .filter(({ voice }) =>
+        PREFERRED_BROWSER_VOICES.some(pref => voice.name.includes(pref))
+      );
+
+    // Fallback to all English voices if no preferred ones found
+    const voicesToShow = preferredVoices.length > 0 ? preferredVoices :
+      englishVoices.map((v, i) => ({ voice: v, originalIndex: i }));
+
     const optionsHtml = '<option value="">Select voice...</option>' +
-      englishVoices.map((v, i) => {
-        const label = v.name.replace('Microsoft ', '').replace(' Online (Natural)', '');
-        return `<option value="${i}" ${v.default ? 'selected' : ''}>${label}</option>`;
+      voicesToShow.map(({ voice, originalIndex }) => {
+        const label = voice.name
+          .replace('Microsoft ', '')
+          .replace(' Online (Natural)', '');
+        // Keep (Premium) and (Enhanced) labels visible
+        return `<option value="${originalIndex}">${label}</option>`;
       }).join('');
 
     if (audioVoice) audioVoice.innerHTML = optionsHtml;
 
-    // Restore saved voice
+    // Restore saved voice or default to first preferred
     const savedVoice = localStorage.getItem('tts-voice');
     if (savedVoice && audioVoice) {
       audioVoice.value = savedVoice;
+    } else if (voicesToShow.length > 0 && audioVoice) {
+      audioVoice.value = voicesToShow[0].originalIndex;
     }
   }
 
-  // Voices may load async
-  loadVoices();
-  speechSynthesis.onvoiceschanged = loadVoices;
+  // Initial voice load
+  loadBrowserVoices();
+  speechSynthesis.onvoiceschanged = loadBrowserVoices;
 
   // Rate controls
-  const rates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-  let currentRateIndex = rates.indexOf(parseFloat(localStorage.getItem('tts-rate')) || 1);
-  if (currentRateIndex === -1) currentRateIndex = 2; // Default to 1x
+  const audioSpeedSlider = document.getElementById('audio-speed-slider');
+  let currentRate = parseFloat(localStorage.getItem('tts-rate')) || 1;
+  // Clamp to valid range
+  currentRate = Math.max(0.5, Math.min(2, currentRate));
 
   function updateRateDisplay() {
-    const rate = rates[currentRateIndex];
-    if (audioSpeedLabel) audioSpeedLabel.textContent = rate + 'x';
-    localStorage.setItem('tts-rate', rate.toString());
+    if (audioSpeedLabel) audioSpeedLabel.textContent = currentRate + 'x';
+    if (audioSpeedSlider) audioSpeedSlider.value = currentRate.toString();
+    localStorage.setItem('tts-rate', currentRate.toString());
   }
 
-  function changeRate(delta) {
-    currentRateIndex = Math.max(0, Math.min(rates.length - 1, currentRateIndex + delta));
+  function setRate(rate) {
+    currentRate = Math.round(rate * 10) / 10; // Round to nearest 0.1
+    currentRate = Math.max(0.5, Math.min(2, currentRate));
     updateRateDisplay();
 
     // If currently playing, restart with new rate
@@ -723,8 +805,9 @@ function setupTTS() {
   }
 
   updateRateDisplay();
-  audioSlower?.addEventListener('click', () => changeRate(-1));
-  audioFaster?.addEventListener('click', () => changeRate(1));
+  audioSlower?.addEventListener('click', () => setRate(currentRate - 0.25));
+  audioFaster?.addEventListener('click', () => setRate(currentRate + 0.25));
+  audioSpeedSlider?.addEventListener('input', (e) => setRate(parseFloat(e.target.value)));
 
   // Voice selection
   audioVoice?.addEventListener('change', (e) => {
@@ -748,15 +831,19 @@ function setupTTS() {
     }
   }
 
+  // Make updatePlayerState available globally
+  window.updatePlayerState = updatePlayerState;
+
   // Play handler
   function handlePlay() {
     if (ttsPaused) {
       speechSynthesis.resume();
       ttsPaused = false;
+      updatePlayerState('playing');
     } else {
       startTTS();
+      updatePlayerState('playing');
     }
-    updatePlayerState('playing');
   }
 
   // Pause handler
@@ -777,11 +864,7 @@ function setupTTS() {
   audioStop?.addEventListener('click', handleStop);
 }
 
-let ttsSentences = [];
-let ttsCurrentIndex = 0;
-
-function startTTS() {
-  // Prepare sentences for reading
+function startTTS(fromIndex = 0) {
   prepareSentences();
 
   if (ttsSentences.length === 0) {
@@ -791,23 +874,60 @@ function startTTS() {
 
   ttsPlaying = true;
   ttsPaused = false;
-  ttsCurrentIndex = 0;
+  ttsCurrentIndex = Math.max(0, Math.min(fromIndex, ttsSentences.length - 1));
   speakNextSentence();
 }
+
+// Start TTS from a specific heading (used by TOC clicks)
+function startTTSFromHeading(headingId) {
+  // Stop any current playback
+  stopTTS();
+
+  // Prepare sentences first to get the mapping
+  prepareSentences();
+
+  const heading = document.getElementById(headingId);
+  if (!heading) return;
+
+  // Find the index of the first sentence in or after this heading
+  let startIndex = 0;
+
+  // Get all content elements in DOM order
+  const allElements = contentEl.querySelectorAll('p, h1, h2, h3, h4, li, blockquote');
+  const elementsArray = Array.from(allElements);
+  const headingIndex = elementsArray.indexOf(heading);
+
+  if (headingIndex !== -1) {
+    // Find first sentence that belongs to an element at or after the heading
+    for (let i = 0; i < ttsSentences.length; i++) {
+      const sentenceElIndex = elementsArray.indexOf(ttsSentences[i].element);
+      if (sentenceElIndex >= headingIndex) {
+        startIndex = i;
+        break;
+      }
+    }
+  }
+
+  // Start TTS from that index
+  ttsPlaying = true;
+  ttsPaused = false;
+  ttsCurrentIndex = startIndex;
+
+  speakNextSentence();
+  window.updatePlayerState?.('playing');
+}
+
+// Expose for TOC click handler
+window.startTTSFromHeading = startTTSFromHeading;
 
 function prepareSentences() {
   ttsSentences = [];
 
-  // Get all readable elements
   const elements = contentEl.querySelectorAll('p, h1, h2, h3, h4, li, blockquote');
 
   elements.forEach(el => {
     const text = el.textContent || '';
-    // Split into sentences (by . ! ? followed by space or end)
     const sentences = text.match(/[^.!?]*[.!?]+[\s]*/g) || [text];
-
-    // Wrap each sentence in a span
-    let html = el.innerHTML;
 
     sentences.forEach((sentence, i) => {
       const trimmed = sentence.trim();
@@ -818,9 +938,8 @@ function prepareSentences() {
     });
   });
 
-  // Now wrap sentences in the DOM
+  // Wrap sentences in the DOM
   elements.forEach(el => {
-    let html = el.innerHTML;
     const text = el.textContent || '';
     const sentences = text.match(/[^.!?]*[.!?]+[\s]*/g) || [text];
 
@@ -832,7 +951,6 @@ function prepareSentences() {
       if (trimmed.length > 0) {
         const sentenceData = ttsSentences.find(s => s.text === trimmed && s.element === el);
         if (sentenceData) {
-          const escapedSentence = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           const idx = remaining.indexOf(trimmed);
           if (idx !== -1) {
             newHtml += remaining.substring(0, idx);
@@ -844,7 +962,6 @@ function prepareSentences() {
     });
     newHtml += remaining;
 
-    // Only update if we made changes
     if (newHtml !== text && ttsSentences.some(s => s.element === el)) {
       el.innerHTML = newHtml;
     }
@@ -857,33 +974,11 @@ function speakNextSentence() {
     return;
   }
 
-  // Remove previous highlight
-  document.querySelectorAll('.tts-sentence.tts-speaking').forEach(el => {
-    el.classList.remove('tts-speaking');
-  });
+  highlightCurrentSentence();
 
-  // Highlight current sentence
   const current = ttsSentences[ttsCurrentIndex];
-  const sentenceEl = document.getElementById(current.id);
+  ttsUtterance = new SpeechSynthesisUtterance(current.text);
 
-  if (sentenceEl) {
-    sentenceEl.classList.add('tts-speaking');
-    sentenceEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
-  // Speak the sentence
-  speakText(current.text, () => {
-    ttsCurrentIndex++;
-    if (ttsPlaying && !ttsPaused) {
-      speakNextSentence();
-    }
-  });
-}
-
-function speakText(text, onEnd) {
-  ttsUtterance = new SpeechSynthesisUtterance(text);
-
-  // Get selected voice
   const voiceSelect = document.getElementById('audio-voice');
   const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
   const selectedIndex = parseInt(voiceSelect?.value);
@@ -899,25 +994,44 @@ function speakText(text, onEnd) {
     if (preferred) ttsUtterance.voice = preferred;
   }
 
-  // Get rate
   const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
   ttsUtterance.rate = savedRate;
   ttsUtterance.pitch = 1.0;
 
   ttsUtterance.onend = () => {
-    if (onEnd) onEnd();
-    else stopTTS();
+    ttsCurrentIndex++;
+    if (ttsPlaying && !ttsPaused) {
+      speakNextSentence();
+    }
   };
   ttsUtterance.onerror = () => stopTTS();
 
   speechSynthesis.speak(ttsUtterance);
 }
 
+function highlightCurrentSentence() {
+  // Remove previous highlight
+  document.querySelectorAll('.tts-sentence.tts-speaking').forEach(el => {
+    el.classList.remove('tts-speaking');
+  });
+
+  if (ttsCurrentIndex < ttsSentences.length) {
+    const current = ttsSentences[ttsCurrentIndex];
+    const sentenceEl = document.getElementById(current.id);
+
+    if (sentenceEl) {
+      sentenceEl.classList.add('tts-speaking');
+      sentenceEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+
 function stopTTS() {
   speechSynthesis.cancel();
+  ttsUtterance = null;
+
   ttsPlaying = false;
   ttsPaused = false;
-  ttsUtterance = null;
 
   // Remove all highlights
   document.querySelectorAll('.tts-sentence.tts-speaking').forEach(el => {
@@ -927,7 +1041,7 @@ function stopTTS() {
   ttsSentences = [];
   ttsCurrentIndex = 0;
 
-  // Reset docked player controls
+  // Reset player controls
   const audioPlay = document.getElementById('audio-play');
   const audioPause = document.getElementById('audio-pause');
   const audioStatus = document.getElementById('audio-status');
@@ -935,6 +1049,33 @@ function stopTTS() {
   audioPlay?.classList.remove('hidden');
   audioPause?.classList.add('hidden');
   if (audioStatus) audioStatus.textContent = 'Ready';
+}
+
+// Toast notification helper
+function showToast(message, type = 'info') {
+  const existing = document.querySelector('.tts-toast');
+  if (existing) existing.remove();
+
+  const toast = document.createElement('div');
+  toast.className = `tts-toast tts-toast-${type}`;
+  toast.textContent = message;
+  toast.style.cssText = `
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.75rem 1.5rem;
+    background: var(--color-surface);
+    border: 1px solid ${type === 'error' ? 'var(--color-danger)' : 'var(--color-border)'};
+    border-radius: 0.5rem;
+    color: ${type === 'error' ? 'var(--color-danger)' : 'var(--color-text-primary)'};
+    font-size: 0.875rem;
+    z-index: 300;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  `;
+  document.body.appendChild(toast);
+
+  setTimeout(() => toast.remove(), 4000);
 }
 
 // Highlights
