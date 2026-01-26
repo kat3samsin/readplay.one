@@ -363,9 +363,6 @@ const ReaderView = {
     this.setupReadingProgressObserver();
     this.startProgressSaveInterval();
 
-    // Generate TOC
-    this.generateTocFromHeadings();
-
     // Update buttons
     if (markReadBtn) markReadBtn.textContent = article.read ? 'Mark Unread' : 'Mark Read';
     if (deleteBtn) {
@@ -586,56 +583,6 @@ const ReaderView = {
       this.progressSaveInterval = null;
     }
     this.saveReadingProgress();
-  },
-
-  // TOC
-  generateTocFromHeadings() {
-    const contentEl = document.getElementById('article-content');
-    const sidebar = document.getElementById('toc-sidebar');
-    const nav = document.getElementById('toc-nav');
-    const layout = document.querySelector('.reader-layout');
-
-    if (!sidebar || !nav || !contentEl) return;
-
-    const headings = contentEl.querySelectorAll('h1, h2, h3, h4');
-
-    if (headings.length < 2) {
-      sidebar.classList.add('hidden');
-      return;
-    }
-
-    const tocItems = [];
-
-    headings.forEach((heading, index) => {
-      const text = heading.textContent.trim();
-      if (!text) return;
-
-      let id = heading.id;
-      if (!id) {
-        id = text
-          .toLowerCase()
-          .replace(/[^\w\s-]/g, '')
-          .replace(/\s+/g, '-')
-          .replace(/^-+|-+$/g, '');
-        if (document.getElementById(id)) {
-          id = `${id}-${index}`;
-        }
-        heading.id = id;
-      }
-
-      const level = parseInt(heading.tagName.charAt(1));
-      tocItems.push({ text, id, level });
-    });
-
-    nav.innerHTML = tocItems.map(item => {
-      const className = item.level >= 3 ? `toc-h${item.level}` : '';
-      return `<div class="toc-item">
-        <a href="#${item.id}" class="${className}">${item.text}</a>
-      </div>`;
-    }).join('');
-
-    sidebar.classList.remove('hidden');
-    layout?.classList.add('has-toc');
   },
 
   // Font preferences
@@ -1148,82 +1095,138 @@ const ReaderView = {
     setTimeout(() => toast.remove(), 4000);
   },
 
-  // Sidecar: Up Next OR Highlights
-  sidecarMode: 'highlights',
+  // Unified Sidecar: TOC, Up Next, or Highlights (one at a time)
+  activeSidecarPanel: null,
 
   setupSidecar() {
     const sidecar = document.getElementById('reader-sidecar');
     const closeBtn = document.getElementById('close-sidecar');
+    const toggleToc = document.getElementById('toggle-toc');
     const toggleUpNext = document.getElementById('toggle-upnext');
     const toggleHighlights = document.getElementById('toggle-highlights');
-    const tabs = sidecar?.querySelectorAll('.sidecar-tab');
 
-    // Toggle buttons in header
-    toggleUpNext?.addEventListener('click', () => {
-      this.openSidecar('upnext');
-    });
-
-    toggleHighlights?.addEventListener('click', () => {
-      this.openSidecar('highlights');
-    });
-
-    // Tab switching within sidecar
-    tabs?.forEach(tab => {
-      tab.addEventListener('click', () => {
-        this.setSidecarMode(tab.dataset.tab);
-      });
-    });
+    // Toggle buttons
+    toggleToc?.addEventListener('click', () => this.toggleSidecarPanel('toc'));
+    toggleUpNext?.addEventListener('click', () => this.toggleSidecarPanel('upnext'));
+    toggleHighlights?.addEventListener('click', () => this.toggleSidecarPanel('highlights'));
 
     // Close button
-    closeBtn?.addEventListener('click', () => {
-      this.closeSidecar();
-    });
+    closeBtn?.addEventListener('click', () => this.closeSidecar());
+
+    // Close on Escape
+    const handleEscape = (e) => {
+      if (e.key === 'Escape' && this.activeSidecarPanel) {
+        this.closeSidecar();
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+    this.listeners.push(() => document.removeEventListener('keydown', handleEscape));
 
     // Update Up Next badge
     this.updateUpNextBadge();
     const unsub = window.sqrlState?.on('queue-changed', () => {
       this.updateUpNextBadge();
-      if (this.sidecarMode === 'upnext') {
+      if (this.activeSidecarPanel === 'upnext') {
         this.renderUpNextList();
       }
     });
     if (unsub) this.listeners.push(unsub);
   },
 
-  openSidecar(mode) {
+  toggleSidecarPanel(panel) {
+    if (this.activeSidecarPanel === panel) {
+      this.closeSidecar();
+    } else {
+      this.openSidecarPanel(panel);
+    }
+  },
+
+  openSidecarPanel(panel) {
     const sidecar = document.getElementById('reader-sidecar');
+    const titleEl = document.getElementById('sidecar-title');
+    const tocContent = document.getElementById('sidecar-toc');
+    const upnextContent = document.getElementById('sidecar-upnext');
+    const highlightsContent = document.getElementById('sidecar-highlights');
+
+    const toggleToc = document.getElementById('toggle-toc');
+    const toggleUpNext = document.getElementById('toggle-upnext');
+    const toggleHighlights = document.getElementById('toggle-highlights');
+
+    // Update active panel
+    this.activeSidecarPanel = panel;
+    sidecar?.setAttribute('data-panel', panel);
     sidecar?.classList.remove('hidden');
-    this.setSidecarMode(mode);
+
+    // Update header title
+    const titles = { toc: 'Contents', upnext: 'Up Next', highlights: 'Highlights' };
+    if (titleEl) titleEl.textContent = titles[panel] || '';
+
+    // Show correct content, hide others
+    tocContent?.classList.toggle('hidden', panel !== 'toc');
+    upnextContent?.classList.toggle('hidden', panel !== 'upnext');
+    highlightsContent?.classList.toggle('hidden', panel !== 'highlights');
+
+    // Update button active states
+    toggleToc?.classList.toggle('active', panel === 'toc');
+    toggleUpNext?.classList.toggle('active', panel === 'upnext');
+    toggleHighlights?.classList.toggle('active', panel === 'highlights');
+
+    // Load content if needed
+    if (panel === 'upnext') {
+      this.renderUpNextList();
+    } else if (panel === 'toc') {
+      this.renderTocInSidecar();
+    }
   },
 
   closeSidecar() {
     const sidecar = document.getElementById('reader-sidecar');
+    const toggleToc = document.getElementById('toggle-toc');
+    const toggleUpNext = document.getElementById('toggle-upnext');
+    const toggleHighlights = document.getElementById('toggle-highlights');
+
+    this.activeSidecarPanel = null;
     sidecar?.classList.add('hidden');
+    sidecar?.setAttribute('data-panel', 'none');
+
+    // Clear all button active states
+    toggleToc?.classList.remove('active');
+    toggleUpNext?.classList.remove('active');
+    toggleHighlights?.classList.remove('active');
   },
 
-  setSidecarMode(mode) {
-    this.sidecarMode = mode;
-    const sidecar = document.getElementById('reader-sidecar');
-    const upnextContent = document.getElementById('sidecar-upnext');
-    const highlightsContent = document.getElementById('sidecar-highlights');
-    const tabs = sidecar?.querySelectorAll('.sidecar-tab');
+  renderTocInSidecar() {
+    const nav = document.getElementById('toc-nav');
+    const contentEl = document.getElementById('article-content');
+    if (!nav || !contentEl) return;
 
-    // Update tabs
-    tabs?.forEach(tab => {
-      tab.classList.toggle('active', tab.dataset.tab === mode);
-    });
+    const headings = contentEl.querySelectorAll('h1, h2, h3, h4');
 
-    // Show correct content
-    if (mode === 'upnext') {
-      upnextContent?.classList.remove('hidden');
-      highlightsContent?.classList.add('hidden');
-      this.renderUpNextList();
-    } else {
-      upnextContent?.classList.add('hidden');
-      highlightsContent?.classList.remove('hidden');
+    if (headings.length < 2) {
+      nav.innerHTML = '<div class="toc-empty">No headings found</div>';
+      return;
     }
 
-    sidecar?.setAttribute('data-mode', mode);
+    const tocItems = [];
+    headings.forEach((heading, index) => {
+      const text = heading.textContent.trim();
+      if (!text) return;
+
+      let id = heading.id;
+      if (!id) {
+        id = text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/^-+|-+$/g, '');
+        if (document.getElementById(id)) id = `${id}-${index}`;
+        heading.id = id;
+      }
+
+      const level = parseInt(heading.tagName.charAt(1));
+      tocItems.push({ text, id, level });
+    });
+
+    nav.innerHTML = tocItems.map(item => {
+      const className = item.level >= 3 ? `toc-h${item.level}` : '';
+      return `<a href="#${item.id}" class="toc-link ${className}">${item.text}</a>`;
+    }).join('');
   },
 
   updateUpNextBadge() {
