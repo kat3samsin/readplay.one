@@ -250,6 +250,47 @@ router.get('/digest/epub', async (req: Request, res: Response) => {
   }
 });
 
+// Download curated digest EPUB (specific articles)
+router.post('/digest/epub', async (req: Request, res: Response) => {
+  try {
+    const { slugs } = req.body;
+
+    if (!slugs || !Array.isArray(slugs) || slugs.length === 0) {
+      res.status(400).json({ error: 'No articles specified' });
+      return;
+    }
+
+    // Get full content for each specified article
+    const fullArticles = await Promise.all(
+      slugs.map((slug: string) => getArticle(slug))
+    );
+
+    // Filter out any not found and convert markdown to HTML
+    const htmlArticles = fullArticles
+      .filter((a): a is NonNullable<typeof a> => a !== null)
+      .map(a => ({
+        ...a,
+        content: markdownToHtml(a.content)
+      }));
+
+    if (htmlArticles.length === 0) {
+      res.status(404).json({ error: 'No valid articles found' });
+      return;
+    }
+
+    const epubBuffer = await generateDigestEpub(htmlArticles);
+
+    const today = new Date().toISOString().split('T')[0];
+    res.set({
+      'Content-Type': 'application/epub+zip',
+      'Content-Disposition': `attachment; filename="digest-${today}.epub"`
+    });
+    res.send(epubBuffer);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
 // Send digest to Kindle
 router.post('/digest/kindle', async (req: Request, res: Response) => {
   try {
@@ -271,6 +312,42 @@ router.post('/digest/kindle', async (req: Request, res: Response) => {
         ...a,
         content: markdownToHtml(a.content)
       }));
+
+    const epubBuffer = await generateDigestEpub(htmlArticles);
+    const today = new Date().toISOString().split('T')[0];
+    await sendToKindle(epubBuffer, `digest-${today}.epub`);
+
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Send curated digest to Kindle (specific articles)
+router.post('/digest/kindle/curated', async (req: Request, res: Response) => {
+  try {
+    const { slugs } = req.body;
+
+    if (!slugs || !Array.isArray(slugs) || slugs.length === 0) {
+      res.status(400).json({ error: 'No articles specified' });
+      return;
+    }
+
+    const fullArticles = await Promise.all(
+      slugs.map((slug: string) => getArticle(slug))
+    );
+
+    const htmlArticles = fullArticles
+      .filter((a): a is NonNullable<typeof a> => a !== null)
+      .map(a => ({
+        ...a,
+        content: markdownToHtml(a.content)
+      }));
+
+    if (htmlArticles.length === 0) {
+      res.status(404).json({ error: 'No valid articles found' });
+      return;
+    }
 
     const epubBuffer = await generateDigestEpub(htmlArticles);
     const today = new Date().toISOString().split('T')[0];
