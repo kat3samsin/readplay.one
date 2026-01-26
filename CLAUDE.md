@@ -33,8 +33,9 @@ No test framework currently configured.
   - `kindle.ts` - Email delivery via Nodemailer
 
 **Frontend** (Vanilla JS, no framework):
-- `public/index.html` + `app.js` - Article list, folder navigation, search/filter
+- `public/index.html` + `app.js` - Article list, folder navigation, search/filter, queue management
 - `public/reader.html` + `reader.js` - Reader with TTS, font controls, highlights, TOC
+- `public/queue-player.js` - Queue TTS playback engine (podcast mode with auto-advance)
 - `public/styles.css` - Theme system with CSS custom properties (7 themes)
 
 **Browser Extension** (`extension/`):
@@ -56,7 +57,9 @@ Articles stored as markdown files at `./reading-list/{folder}/{slug}.md`:
 - `POST /api/articles/:slug/kindle` - Send to Kindle
 - `GET/POST /api/folders` - Folder operations
 - `GET /api/digest/epub` - All unread as EPUB
+- `POST /api/digest/epub` - Curated digest (body: `{slugs: [...]}`)
 - `POST /api/digest/kindle` - Send all unread to Kindle
+- `POST /api/digest/kindle/curated` - Send curated queue to Kindle (body: `{slugs: [...]}`)
 
 ## Environment Variables
 
