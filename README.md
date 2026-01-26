@@ -1,6 +1,6 @@
 # sqrl
 
-**S**imple **Q**ueue, **R**ead **L**ater
+**S**imply **Q**ueue, **R**ead **L**ater
 
 A self-hosted read-later application with Obsidian-compatible markdown storage. Save articles from the web, organize them into folders, and read them later with a distraction-free reader. Export to EPUB or send directly to your Kindle.
 
@@ -10,6 +10,8 @@ A self-hosted read-later application with Obsidian-compatible markdown storage. 
 - **Obsidian-compatible** - Articles stored as markdown files with YAML frontmatter
 - **Folder organization** - Inbox, Read, Archived
 - **Rich reader** - Text-to-speech, font customization, automatic table of contents, text highlighting
+- **Reading progress** - Pick up where you left off. Progress bars and percentages shown in article list, position restored on reopen
+- **Queue & podcast mode** - Add articles to a queue and listen to them back-to-back like a podcast. Drag to reorder, auto-advances between articles
 - **EPUB export** - Download individual articles or all unread as a digest
 - **Kindle delivery** - Send articles directly to your Kindle via email
 - **7 themes** - Default, Claude Code, One Dark, Dracula, GitHub Dark, Monokai, Nord
@@ -43,11 +45,25 @@ The app runs at `http://localhost:3000` by default.
 ### Read articles
 
 Click any article in the list to open the reader. Features include:
+
 - Font size, family, and line width controls
-- Text-to-speech with voice selection
+- Text-to-speech with voice selection and speed control
 - Automatic table of contents from headings
 - Text highlighting (persisted locally)
+- Reading progress tracking - your scroll and TTS position are saved automatically
 - Mark as read/unread
+
+### Queue & Podcast Mode
+
+Build a playlist of articles and listen hands-free:
+
+1. Hover over any article and click the **+** button to add it to your queue
+2. Click the **Queue** button in the header to open the queue drawer
+3. Drag articles to reorder, or remove with the **×** button
+4. Click **Play** to start podcast-style TTS playback
+5. Articles auto-advance with a spoken title announcement between each
+
+You can also export your queue as EPUB or send to Kindle from the queue drawer.
 
 ### Export
 
@@ -88,7 +104,6 @@ isRead: false
 wordCount: 1500
 folder: inbox
 ---
-
 Article content in markdown...
 ```
 
@@ -96,19 +111,21 @@ This format is compatible with Obsidian and other markdown-based note-taking app
 
 ## API
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/articles` | List all articles |
-| POST | `/api/articles` | Save new article |
-| GET | `/api/articles/:slug` | Get article content |
-| PATCH | `/api/articles/:slug` | Update article |
-| DELETE | `/api/articles/:slug` | Delete article |
-| GET | `/api/articles/:slug/epub` | Download as EPUB |
-| POST | `/api/articles/:slug/kindle` | Send to Kindle |
-| GET | `/api/folders` | List folders |
-| POST | `/api/folders` | Create folder |
-| GET | `/api/digest/epub` | Download all unread as EPUB |
-| POST | `/api/digest/kindle` | Send all unread to Kindle |
+| Method | Endpoint                     | Description                 |
+| ------ | ---------------------------- | --------------------------- |
+| GET    | `/api/articles`              | List all articles           |
+| POST   | `/api/articles`              | Save new article            |
+| GET    | `/api/articles/:slug`        | Get article content         |
+| PATCH  | `/api/articles/:slug`        | Update article              |
+| DELETE | `/api/articles/:slug`        | Delete article              |
+| GET    | `/api/articles/:slug/epub`   | Download as EPUB            |
+| POST   | `/api/articles/:slug/kindle` | Send to Kindle              |
+| GET    | `/api/folders`               | List folders                |
+| POST   | `/api/folders`               | Create folder               |
+| GET    | `/api/digest/epub`           | Download all unread as EPUB |
+| POST   | `/api/digest/epub`           | Download queued articles as EPUB (body: `{slugs: [...]}`) |
+| POST   | `/api/digest/kindle`         | Send all unread to Kindle   |
+| POST   | `/api/digest/kindle/curated` | Send queued articles to Kindle (body: `{slugs: [...]}`) |
 
 ## License
 

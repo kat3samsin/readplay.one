@@ -9,24 +9,28 @@ sqrl is a self-hosted read-later application with Obsidian-compatible markdown s
 ## Commands
 
 ```bash
-npm start        # Run production server (port 3000)
-npm run dev      # Run with auto-reload (node --watch)
+pnpm build       # Compile TypeScript to dist/
+pnpm start       # Run compiled server (port 3000)
+pnpm dev         # Compile + watch with auto-reload
+pnpm dev:ts      # Run directly with tsx (no compile step)
+pnpm typecheck   # Type-check without emitting
 ```
 
-No build step required. No test framework currently configured.
+No test framework currently configured.
 
 ## Architecture
 
-**Backend** (Node.js/Express, ES Modules):
-- `src/index.js` - Express app setup, middleware, route mounting
-- `src/routes/api.js` - REST API for articles, folders, digest operations
-- `src/routes/pages.js` - Bookmarklet script serving
+**Backend** (Node.js/Express, TypeScript, ES Modules):
+- `src/index.ts` - Express app setup, middleware, route mounting
+- `src/routes/api.ts` - REST API for articles, folders, digest operations
+- `src/routes/pages.ts` - Bookmarklet script serving
+- `src/types.ts` - Shared TypeScript interfaces (Article, ArticleMetadata, Folder)
 - `src/services/` - Core business logic:
-  - `storage.js` - File-based storage using markdown with YAML frontmatter
-  - `extractor.js` - Article extraction via Mozilla Readability + JSDOM
-  - `markdown.js` - HTML→Markdown conversion with custom Turndown rules
-  - `epub.js` - EPUB generation (single articles and digests)
-  - `kindle.js` - Email delivery via Nodemailer
+  - `storage.ts` - File-based storage using markdown with YAML frontmatter
+  - `extractor.ts` - Article extraction via Mozilla Readability + JSDOM
+  - `markdown.ts` - HTML→Markdown conversion with custom Turndown rules
+  - `epub.ts` - EPUB generation (single articles and digests)
+  - `kindle.ts` - Email delivery via Nodemailer
 
 **Frontend** (Vanilla JS, no framework):
 - `public/index.html` + `app.js` - Article list, folder navigation, search/filter
