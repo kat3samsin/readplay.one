@@ -3818,6 +3818,16 @@ body.view-reader .focus-content {
   border-bottom: 1px solid var(--color-border);
   gap: 1rem;
   min-height: 44px;
+  transition: opacity 0.3s ease;
+}
+
+/* Fade header slightly when scrolled */
+.reader-view .reader-header.scrolled {
+  opacity: 0.7;
+}
+
+.reader-view .reader-header:hover {
+  opacity: 1;
 }
 
 .reader-view .back-link {
@@ -4195,8 +4205,7 @@ body.view-reader .focus-content {
 
 /* Unified Sidecar Zone - overlay, not layout */
 .reader-view .reader-sidecar {
-  width: 320px;
-  border-left: 1px solid var(--color-border);
+  width: 360px;
   background: var(--color-bg);
   position: fixed;
   right: 0;
@@ -4207,6 +4216,7 @@ body.view-reader .focus-content {
   z-index: 100;
   transform: translateX(0);
   transition: transform 0.2s ease, opacity 0.2s ease;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.08);
 }
 
 .reader-view .reader-sidecar.hidden {
@@ -4225,9 +4235,10 @@ body.view-reader .focus-content {
 }
 
 .reader-view .sidecar-title {
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 700;
   color: var(--color-text-primary);
+  letter-spacing: -0.01em;
 }
 
 /* TOC in sidecar - subdued styling */
@@ -4561,7 +4572,7 @@ body.view-reader .focus-content {
 /* Reader responsive */
 @media (max-width: 1024px) {
   .reader-view .reader-sidecar {
-    width: 280px;
+    width: 320px;
   }
 
   /* Remove viewport-center offset on smaller screens */
@@ -4586,11 +4597,12 @@ body.view-reader .focus-content {
 
   /* Sidecar becomes full-height drawer on mobile */
   .reader-view .reader-sidecar {
-    width: 100%;
+    width: 85%;
     max-width: 320px;
     top: 0;
     height: 100vh;
-    border-left: 1px solid var(--color-border);
+    border-left: none;
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.15);
   }
 
   /* Darker backdrop on mobile for drawer feel */

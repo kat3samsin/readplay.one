@@ -665,15 +665,19 @@ const ReaderView = {
   setupEventListeners() {
     const self = this;
 
-    // Progress bar update on scroll
+    // Progress bar update on scroll + header fade
     const updateProgress = () => {
       const progressEl = document.getElementById('progress');
+      const headerEl = document.querySelector('.reader-header');
       if (!progressEl) return;
 
       const scrollTop = window.scrollY;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const progress = (scrollTop / docHeight) * 100;
       progressEl.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+
+      // Fade header when scrolled past threshold
+      headerEl?.classList.toggle('scrolled', scrollTop > 100);
 
       if (progress >= 95 && !this.article?.read) {
         document.getElementById('mark-read-btn')?.classList.add('highlight-action');
