@@ -156,11 +156,6 @@ const ReaderView = {
         </div>
 
         <div class="reader-layout">
-          <aside id="toc-sidebar" class="toc-sidebar hidden">
-            <div class="toc-header">Contents</div>
-            <nav id="toc-nav" class="toc-nav"></nav>
-          </aside>
-
           <article class="reader-content">
             <header class="article-header">
               <h1 id="article-title"></h1>
@@ -174,25 +169,16 @@ const ReaderView = {
             <div id="article-content" class="article-body"></div>
           </article>
 
-          <!-- Right Sidecar: Up Next OR Highlights (never both) -->
-          <aside id="reader-sidecar" class="reader-sidecar hidden" data-mode="highlights">
+          <!-- Unified Sidecar Zone: TOC, Up Next, or Highlights (one at a time) -->
+          <aside id="reader-sidecar" class="reader-sidecar hidden" data-panel="none">
             <div class="sidecar-header">
-              <div class="sidecar-tabs">
-                <button class="sidecar-tab" data-tab="upnext">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
-                    <circle cx="4" cy="6" r="1.5" fill="currentColor"/><circle cx="4" cy="12" r="1.5" fill="currentColor"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/>
-                  </svg>
-                  Up Next
-                </button>
-                <button class="sidecar-tab active" data-tab="highlights">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-                  </svg>
-                  Highlights
-                </button>
-              </div>
+              <span id="sidecar-title" class="sidecar-title">Contents</span>
               <button id="close-sidecar" class="sidecar-close" aria-label="Close">&times;</button>
+            </div>
+
+            <!-- TOC content -->
+            <div id="sidecar-toc" class="sidecar-content hidden">
+              <nav id="toc-nav" class="toc-nav"></nav>
             </div>
 
             <!-- Up Next content -->
@@ -201,7 +187,7 @@ const ReaderView = {
             </div>
 
             <!-- Highlights content -->
-            <div id="sidecar-highlights" class="sidecar-content">
+            <div id="sidecar-highlights" class="sidecar-content hidden">
               <div id="highlights-list" class="highlights-list"></div>
             </div>
           </aside>
