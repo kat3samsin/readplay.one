@@ -4180,106 +4180,79 @@ body.view-reader .focus-content {
   text-decoration: underline;
 }
 
-/* TOC Sidebar in reader */
-.reader-view .toc-sidebar {
-  width: 250px;
-  padding: 1rem;
-  border-right: 1px solid var(--color-border);
-  position: sticky;
-  top: 52px;
-  max-height: calc(100vh - 132px);
-  overflow-y: auto;
-}
-
-.reader-view .toc-sidebar.hidden {
-  display: none;
-}
-
-.reader-view .toc-header {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-  margin-bottom: 1rem;
-}
-
-.reader-view .toc-nav a {
-  display: block;
-  padding: 0.375rem 0;
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  font-size: 0.8125rem;
-  transition: color 0.2s;
-}
-
-.reader-view .toc-nav a:hover {
-  color: var(--color-text-primary);
-}
-
-.reader-view .toc-nav a.active {
-  color: var(--color-accent);
-}
-
-.reader-view .toc-nav .toc-h3,
-.reader-view .toc-nav .toc-h4 {
-  padding-left: 1rem;
-  font-size: 0.75rem;
-}
-
-/* Right Sidecar: Up Next OR Highlights */
+/* Unified Sidecar Zone */
 .reader-view .reader-sidecar {
-  width: 280px;
+  width: 300px;
   border-left: 1px solid var(--color-border);
   background: var(--color-bg);
-  position: sticky;
+  position: fixed;
+  right: 0;
   top: 46px;
-  max-height: calc(100vh - 126px);
+  height: calc(100vh - 126px);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  z-index: 100;
+  transform: translateX(0);
+  transition: transform 0.2s ease;
 }
 
 .reader-view .reader-sidecar.hidden {
-  display: none;
+  transform: translateX(100%);
+  pointer-events: none;
 }
 
 .reader-view .sidecar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.5rem;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
 }
 
-.reader-view .sidecar-tabs {
-  display: flex;
-  gap: 0.25rem;
+.reader-view .sidecar-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
 }
 
-.reader-view .sidecar-tab {
+/* TOC in sidecar - subdued styling */
+.reader-view .sidecar-content .toc-nav {
   display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
-  border: none;
-  background: transparent;
+  flex-direction: column;
+}
+
+.reader-view .sidecar-content .toc-link {
+  display: block;
+  padding: 0.375rem 0;
   color: var(--color-text-secondary);
+  text-decoration: none;
   font-size: 0.75rem;
-  font-weight: 500;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.15s;
+  line-height: 1.4;
+  transition: color 0.15s;
 }
 
-.reader-view .sidecar-tab:hover {
+.reader-view .sidecar-content .toc-link:hover {
   color: var(--color-text-primary);
-  background: var(--color-surface);
 }
 
-.reader-view .sidecar-tab.active {
-  color: var(--color-text-primary);
-  background: var(--color-surface);
+.reader-view .sidecar-content .toc-link.toc-h3,
+.reader-view .sidecar-content .toc-link.toc-h4 {
+  padding-left: 0.75rem;
+  font-size: 0.6875rem;
+}
+
+.reader-view .sidecar-content .toc-empty {
+  padding: 1rem;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+/* Active toggle button states */
+.reader-action-btn.active {
+  color: var(--color-accent);
 }
 
 .reader-view .sidecar-close {
@@ -4574,8 +4547,8 @@ body.view-reader .focus-content {
 
 /* Reader responsive */
 @media (max-width: 1024px) {
-  .reader-view .toc-sidebar {
-    display: none;
+  .reader-view .reader-sidecar {
+    width: 280px;
   }
 }
 
