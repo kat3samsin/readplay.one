@@ -4150,17 +4150,18 @@ body.view-reader .focus-content {
 }
 
 .reader-view .article-header {
-  margin-bottom: 2rem;
-  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--color-border);
 }
 
 .reader-view .article-header h1 {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: var(--color-text-primary);
-  line-height: 1.3;
-  margin-bottom: 0.75rem;
+  line-height: 1.25;
+  margin-bottom: 0.5rem;
+  max-width: 90%;
 }
 
 .reader-view .article-meta {
