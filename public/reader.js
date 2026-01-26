@@ -33,6 +33,22 @@ const deleteBtn = document.getElementById('delete-btn');
 
 let article = null;
 
+// Reading progress tracking state
+let readingProgress = {
+  currentIndex: 0,
+  totalElements: 0,
+  percentage: 0
+};
+
+// Debounced progress save state
+let lastSavedElementIndex = -1;
+let progressSaveInterval = null;
+const PROGRESS_SAVE_INTERVAL_MS = 15000; // 15 seconds
+
+// Finished prompt state
+let finishedPromptShown = false;
+let finishedPromptDismissed = false;
+
 // Initialize
 async function init() {
   if (!slug) {
@@ -46,6 +62,7 @@ async function init() {
   setupThemePicker();
   setupReadingOptions();
   setupHighlighter();
+  setupFinishedPrompt();
 }
 
 // API calls
@@ -107,6 +124,18 @@ function renderArticle() {
   const cleanContent = stripEmbeddedToc(article.content);
   contentEl.innerHTML = markdownToHtml(cleanContent);
 
+  // Index content elements for stable position tracking
+  indexContentElements();
+
+  // Restore scroll position if article has saved progress
+  restoreScrollPosition();
+
+  // Set up reading progress tracking
+  setupReadingProgressObserver();
+
+  // Start debounced progress saving (every 15s if changed)
+  startProgressSaveInterval();
+
   // Generate TOC from actual headings in the rendered content
   generateTocFromHeadings();
 
@@ -122,6 +151,182 @@ function renderArticle() {
 
   // Apply saved font preferences
   applyFontPreferences();
+}
+
+// Index content elements for stable position tracking
+// Assigns data-index="0", data-index="1", etc. to each paragraph, heading, list element, and blockquote
+function indexContentElements() {
+  const elements = contentEl.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote');
+  elements.forEach((el, index) => {
+    el.setAttribute('data-index', index.toString());
+  });
+
+  // Update total elements count for progress tracking
+  readingProgress.totalElements = elements.length;
+}
+
+// Restore scroll position from saved reading progress
+function restoreScrollPosition() {
+  // Check if article has saved progress with elementIndex
+  if (!article?.progress?.elementIndex) {
+    return;
+  }
+
+  const elementIndex = article.progress.elementIndex;
+
+  // Find the element with this data-index
+  const targetElement = contentEl.querySelector(`[data-index="${elementIndex}"]`);
+  if (!targetElement) {
+    return;
+  }
+
+  // Initialize the reading progress state to match saved position
+  readingProgress.currentIndex = elementIndex;
+  lastSavedElementIndex = elementIndex;
+
+  // Scroll to the element with smooth scrolling
+  // Use requestAnimationFrame to ensure DOM is fully rendered
+  requestAnimationFrame(() => {
+    targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+// Reading progress observer
+let readingProgressObserver = null;
+
+// Set up Intersection Observer to track which element is at the top of the viewport
+function setupReadingProgressObserver() {
+  // Clean up any existing observer
+  if (readingProgressObserver) {
+    readingProgressObserver.disconnect();
+  }
+
+  const elements = contentEl.querySelectorAll('[data-index]');
+  if (elements.length === 0) return;
+
+  // Track which elements are currently visible
+  const visibleElements = new Map();
+
+  // Create observer with threshold at the top portion of the viewport
+  // rootMargin: negative bottom margin means we only care about elements in the top part
+  readingProgressObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const index = parseInt(entry.target.getAttribute('data-index'), 10);
+
+        if (entry.isIntersecting) {
+          // Store the element with its bounding rect top position
+          visibleElements.set(index, entry.boundingClientRect.top);
+        } else {
+          visibleElements.delete(index);
+        }
+      });
+
+      // Find the topmost visible element (smallest index among visible, or closest to top)
+      if (visibleElements.size > 0) {
+        // Get the element closest to the top of the viewport (smallest positive top, or largest negative)
+        let topmostIndex = -1;
+        let closestToTop = Infinity;
+
+        visibleElements.forEach((top, index) => {
+          // We want the element that's closest to the top of the reading area
+          // Prefer elements that are at or just below the top (small positive values)
+          // but also consider elements that are slightly above (small negative values)
+          const distanceFromTop = Math.abs(top);
+          if (distanceFromTop < closestToTop || (distanceFromTop === closestToTop && index < topmostIndex)) {
+            closestToTop = distanceFromTop;
+            topmostIndex = index;
+          }
+        });
+
+        if (topmostIndex >= 0) {
+          updateReadingProgress(topmostIndex);
+        }
+      }
+    },
+    {
+      // -70% bottom margin means only the top 30% of the viewport triggers intersection.
+      // This focuses reading position detection on where users typically read (top of screen).
+      rootMargin: '0px 0px -70% 0px',
+      threshold: [0, 0.1, 0.5, 1]
+    }
+  );
+
+  // Observe all indexed elements
+  elements.forEach((el) => {
+    readingProgressObserver.observe(el);
+  });
+}
+
+// Update reading progress state
+function updateReadingProgress(currentIndex) {
+  readingProgress.currentIndex = currentIndex;
+  readingProgress.percentage = readingProgress.totalElements > 0
+    ? Math.round(((currentIndex + 1) / readingProgress.totalElements) * 100)
+    : 0;
+
+  // Clamp percentage to 0-100
+  readingProgress.percentage = Math.max(0, Math.min(100, readingProgress.percentage));
+}
+
+// Get current reading progress (for use by other tasks/modules)
+function getReadingProgress() {
+  return { ...readingProgress };
+}
+
+// Expose reading progress for later tasks
+window.getReadingProgress = getReadingProgress;
+
+// Save reading progress to server (debounced)
+async function saveReadingProgress() {
+  const currentIndex = readingProgress.currentIndex;
+
+  // Only save if element index has changed since last save
+  if (currentIndex === lastSavedElementIndex) {
+    return;
+  }
+
+  // Don't save if no progress yet (still at start)
+  if (currentIndex === 0 && lastSavedElementIndex === -1) {
+    // Check if user has actually scrolled (not just page load)
+    if (window.scrollY < 100) {
+      return;
+    }
+  }
+
+  try {
+    await updateArticle({
+      progress: {
+        elementIndex: currentIndex,
+        percent: readingProgress.percentage,
+        ttsIndex: ttsSavedIndex // Separate TTS position tracking (independent of scroll)
+      }
+    });
+    lastSavedElementIndex = currentIndex;
+  } catch (err) {
+    console.error('Failed to save reading progress:', err);
+  }
+}
+
+// Start the progress save interval
+function startProgressSaveInterval() {
+  // Clear any existing interval
+  if (progressSaveInterval) {
+    clearInterval(progressSaveInterval);
+  }
+
+  // Save progress every 15 seconds if changed
+  progressSaveInterval = setInterval(saveReadingProgress, PROGRESS_SAVE_INTERVAL_MS);
+}
+
+// Stop the progress save interval and do a final save
+function stopProgressSaveInterval() {
+  if (progressSaveInterval) {
+    clearInterval(progressSaveInterval);
+    progressSaveInterval = null;
+  }
+  // Final save when stopping
+  saveReadingProgress();
 }
 
 // Strip embedded TOC from markdown content
@@ -598,10 +803,20 @@ function setupEventListeners() {
     }
   });
 
-  // Stop TTS when navigating away
+  // Stop TTS and save progress when navigating away
   window.addEventListener('beforeunload', () => {
     if (ttsPlaying) {
       speechSynthesis.cancel();
+    }
+    // Final save of reading progress
+    stopProgressSaveInterval();
+  });
+
+  // Save progress when tab becomes hidden (user switches tabs or minimizes)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      // Save progress immediately when tab becomes hidden
+      saveReadingProgress();
     }
   });
 
@@ -619,6 +834,9 @@ function updateProgress() {
   if (progress >= 95 && !article.read) {
     markReadBtn.classList.add('highlight-action');
   }
+
+  // Check if article is finished (scroll to bottom)
+  checkArticleFinished('scroll');
 }
 
 // Theme picker
@@ -699,6 +917,7 @@ let ttsPaused = false;
 let ttsSentences = [];
 let ttsCurrentIndex = 0;
 let ttsUtterance = null;
+let ttsSavedIndex = 0; // Separate index for saving TTS position (independent of scroll)
 
 function setupTTS() {
   const audioPlay = document.getElementById('audio-play');
@@ -841,7 +1060,9 @@ function setupTTS() {
       ttsPaused = false;
       updatePlayerState('playing');
     } else {
-      startTTS();
+      // Start from saved TTS position if available
+      const savedIndex = getSavedTtsIndex();
+      startTTS(savedIndex);
       updatePlayerState('playing');
     }
   }
@@ -850,11 +1071,19 @@ function setupTTS() {
   function handlePause() {
     speechSynthesis.pause();
     ttsPaused = true;
+    // Save TTS position when pausing
+    ttsSavedIndex = ttsCurrentIndex;
+    // Trigger immediate save of progress
+    saveReadingProgress();
     updatePlayerState('paused');
   }
 
   // Stop handler
   function handleStop() {
+    // Save TTS position before stopping
+    ttsSavedIndex = ttsCurrentIndex;
+    // Trigger immediate save of progress
+    saveReadingProgress();
     stopTTS();
     updatePlayerState('stopped');
   }
@@ -875,7 +1104,16 @@ function startTTS(fromIndex = 0) {
   ttsPlaying = true;
   ttsPaused = false;
   ttsCurrentIndex = Math.max(0, Math.min(fromIndex, ttsSentences.length - 1));
+  ttsSavedIndex = ttsCurrentIndex; // Initialize saved index to match current
   speakNextSentence();
+}
+
+// Get saved TTS index from article progress (if available)
+function getSavedTtsIndex() {
+  if (article?.progress?.ttsIndex !== undefined && article.progress.ttsIndex > 0) {
+    return article.progress.ttsIndex;
+  }
+  return 0;
 }
 
 // Start TTS from a specific heading (used by TOC clicks)
@@ -912,6 +1150,7 @@ function startTTSFromHeading(headingId) {
   ttsPlaying = true;
   ttsPaused = false;
   ttsCurrentIndex = startIndex;
+  ttsSavedIndex = startIndex; // Initialize saved index to match starting position
 
   speakNextSentence();
   window.updatePlayerState?.('playing');
@@ -987,13 +1226,27 @@ function prepareSentences() {
       el.innerHTML = newHtml;
     }
   });
+
+  // Re-index elements after TTS wrapping modified the DOM
+  indexContentElements();
+
+  // Re-setup observer since DOM was modified
+  setupReadingProgressObserver();
 }
 
 function speakNextSentence() {
   if (ttsCurrentIndex >= ttsSentences.length || !ttsPlaying) {
+    // TTS finished naturally - reached the end of article
+    const finishedNaturally = ttsCurrentIndex >= ttsSentences.length && ttsSentences.length > 0;
     stopTTS();
+    if (finishedNaturally) {
+      checkArticleFinished('tts');
+    }
     return;
   }
+
+  // Update saved index as we progress through sentences
+  ttsSavedIndex = ttsCurrentIndex;
 
   const current = ttsSentences[ttsCurrentIndex];
 
@@ -1112,6 +1365,84 @@ function showToast(message, type = 'info') {
   document.body.appendChild(toast);
 
   setTimeout(() => toast.remove(), 4000);
+}
+
+// Finished reading prompt
+function showFinishedPrompt() {
+  // Don't show if already shown, dismissed, or article is already read
+  if (finishedPromptShown || finishedPromptDismissed || article?.read) {
+    return;
+  }
+
+  const prompt = document.getElementById('finished-prompt');
+  if (!prompt) return;
+
+  finishedPromptShown = true;
+  prompt.classList.remove('hidden');
+}
+
+function hideFinishedPrompt() {
+  const prompt = document.getElementById('finished-prompt');
+  if (prompt) {
+    prompt.classList.add('hidden');
+  }
+  finishedPromptShown = false;
+}
+
+function setupFinishedPrompt() {
+  const yesBtn = document.getElementById('finished-yes');
+  const noBtn = document.getElementById('finished-no');
+
+  yesBtn?.addEventListener('click', async () => {
+    // Mark as read and clear progress
+    await updateArticle({ read: true, progress: null });
+    article.read = true;
+    article.progress = null;
+
+    // Update UI
+    markReadBtn.textContent = 'Mark Unread';
+    markReadBtn.classList.remove('highlight-action');
+
+    // Move to read folder if not already there
+    if (article.folder !== 'read') {
+      await updateArticle({ folder: 'read' });
+      article.folder = 'read';
+      deleteBtn.classList.remove('hidden');
+    }
+
+    hideFinishedPrompt();
+    finishedPromptDismissed = true;
+
+    showToast('Marked as read!');
+  });
+
+  noBtn?.addEventListener('click', () => {
+    // Keep progress at 100%, stay unread
+    hideFinishedPrompt();
+    finishedPromptDismissed = true;
+  });
+}
+
+// Check if article is finished (for both scroll and TTS)
+function checkArticleFinished(source = 'scroll') {
+  // Don't trigger if article is already read or prompt was dismissed
+  if (article?.read || finishedPromptDismissed) {
+    return;
+  }
+
+  if (source === 'scroll') {
+    // Check if scroll progress is at 100%
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+
+    if (progress >= 98) {
+      showFinishedPrompt();
+    }
+  } else if (source === 'tts') {
+    // TTS finished last sentence
+    showFinishedPrompt();
+  }
 }
 
 // Highlights

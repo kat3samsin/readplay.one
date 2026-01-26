@@ -4,7 +4,7 @@ import matter from 'gray-matter';
 import slugifyModule from 'slugify';
 
 const slugify = slugifyModule as unknown as (str: string, options?: { lower?: boolean; strict?: boolean }) => string;
-import type { Article, ArticleMeta, SaveResult, UpdateResult } from '../types.js';
+import type { Article, ArticleMeta, SaveResult, UpdateResult, Progress } from '../types.js';
 
 const READING_LIST_PATH = process.env.READING_LIST_PATH || './reading-list';
 
@@ -78,7 +78,8 @@ export async function listArticles(folder: string | null = null): Promise<Articl
           published: (data.published as string) || null,
           saved: data.saved as string,
           read: data.read as boolean,
-          word_count: data.word_count as number
+          word_count: data.word_count as number,
+          progress: data.progress as Progress | undefined
         });
       }
     } catch {
@@ -109,6 +110,7 @@ export async function getArticle(slug: string): Promise<(ArticleMeta & { content
         saved: data.saved as string,
         read: data.read as boolean,
         word_count: data.word_count as number,
+        progress: data.progress as Progress | undefined,
         content: body
       };
     } catch {
@@ -122,6 +124,7 @@ export async function getArticle(slug: string): Promise<(ArticleMeta & { content
 interface ArticleUpdates {
   folder?: string;
   read?: boolean;
+  progress?: Partial<Progress>;
 }
 
 export async function updateArticle(slug: string, updates: ArticleUpdates): Promise<UpdateResult | null> {
@@ -132,7 +135,16 @@ export async function updateArticle(slug: string, updates: ArticleUpdates): Prom
   const newFolder = updates.folder || article.folder;
   const newPath = path.join(READING_LIST_PATH, newFolder, `${slug}.md`);
 
-  const frontmatter = {
+  // Merge progress object if provided (allows partial updates)
+  let mergedProgress: Progress | undefined = article.progress;
+  if (updates.progress) {
+    mergedProgress = {
+      ...article.progress,
+      ...updates.progress
+    } as Progress;
+  }
+
+  const frontmatter: Record<string, unknown> = {
     title: article.title,
     url: article.url,
     author: article.author,
@@ -142,6 +154,11 @@ export async function updateArticle(slug: string, updates: ArticleUpdates): Prom
     word_count: article.word_count,
     folder: newFolder
   };
+
+  // Only include progress if it exists
+  if (mergedProgress) {
+    frontmatter.progress = mergedProgress;
+  }
 
   const content = matter.stringify(article.content, frontmatter);
 
