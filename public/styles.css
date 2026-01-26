@@ -578,6 +578,41 @@ a:hover {
   opacity: 0.6;
 }
 
+/* Article progress bar */
+.article-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.article-progress-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--color-border);
+}
+
+.article-progress-fill {
+  height: 100%;
+  background: var(--color-accent);
+  transition: width 0.3s ease;
+}
+
+.article-card.finished .article-progress-fill {
+  background: var(--color-success);
+}
+
+/* Progress label in article meta */
+.progress-label {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.progress-label.finished {
+  color: var(--color-success);
+}
+
 .article-favicon {
   flex-shrink: 0;
   border-radius: 2px;
