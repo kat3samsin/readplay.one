@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-sqrl is a self-hosted read-later application with Obsidian-compatible markdown storage. Users can save web articles via bookmarklet or Chrome extension, organize them into folders, read them with a rich reader experience, and export to EPUB or send to Kindle.
+ReadPlay.one is a self-hosted read-later application with Obsidian-compatible markdown storage. Users can save web articles via bookmarklet or Chrome extension, organize them into folders, read them with a rich reader experience, and export to EPUB or send to Kindle.
 
 ## Commands
 

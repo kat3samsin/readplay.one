@@ -1,6 +1,6 @@
-# sqrl
+# ReadPlay.one
 
-**S**imply **Q**ueue, **R**ead **L**ater
+**Spotify for reading**
 
 A self-hosted read-later application with Obsidian-compatible markdown storage. Save articles from the web, organize them into folders, and read them later with a distraction-free reader. Export to EPUB or send directly to your Kindle.
 
@@ -20,8 +20,8 @@ A self-hosted read-later application with Obsidian-compatible markdown storage. 
 ## Installation
 
 ```bash
-git clone https://github.com/yourusername/sqrl.git
-cd sqrl
+git clone https://github.com/kat3samsin/readplay.one.git
+cd readplay.one
 npm install
 ```
 
