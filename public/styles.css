@@ -4177,9 +4177,25 @@ body.view-reader .focus-content {
   text-decoration: underline;
 }
 
-/* Unified Sidecar Zone */
+/* Sidecar backdrop (subtle dim when open) */
+.reader-view .sidecar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.03);
+  z-index: 99;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+  pointer-events: auto;
+}
+
+.reader-view .sidecar-backdrop.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Unified Sidecar Zone - overlay, not layout */
 .reader-view .reader-sidecar {
-  width: 300px;
+  width: 320px;
   border-left: 1px solid var(--color-border);
   background: var(--color-bg);
   position: fixed;
@@ -4188,14 +4204,14 @@ body.view-reader .focus-content {
   height: calc(100vh - 126px);
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
   z-index: 100;
   transform: translateX(0);
-  transition: transform 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .reader-view .reader-sidecar.hidden {
   transform: translateX(100%);
+  opacity: 0;
   pointer-events: none;
 }
 
@@ -4547,6 +4563,16 @@ body.view-reader .focus-content {
   .reader-view .reader-sidecar {
     width: 280px;
   }
+
+  /* Remove viewport-center offset on smaller screens */
+  .reader-view .article-header,
+  .reader-view .article-body {
+    transform: none;
+  }
+
+  .reader-view .reader-content {
+    padding: 2rem 2.5rem;
+  }
 }
 
 @media (max-width: 768px) {
@@ -4556,6 +4582,20 @@ body.view-reader .focus-content {
 
   .reader-view .reader-content {
     padding: 1rem;
+  }
+
+  /* Sidecar becomes full-height drawer on mobile */
+  .reader-view .reader-sidecar {
+    width: 100%;
+    max-width: 320px;
+    top: 0;
+    height: 100vh;
+    border-left: 1px solid var(--color-border);
+  }
+
+  /* Darker backdrop on mobile for drawer feel */
+  .reader-view .sidecar-backdrop {
+    background: rgba(0, 0, 0, 0.3);
   }
 
   .reader-view .highlights-sidebar {

@@ -162,6 +162,9 @@ const ReaderView = {
             <div id="article-content" class="article-body"></div>
           </article>
 
+          <!-- Sidecar backdrop (tap to dismiss) -->
+          <div id="sidecar-backdrop" class="sidecar-backdrop hidden"></div>
+
           <!-- Unified Sidecar Zone: TOC, Up Next, or Highlights (one at a time) -->
           <aside id="reader-sidecar" class="reader-sidecar hidden" data-panel="none">
             <div class="sidecar-header">
@@ -1066,6 +1069,7 @@ const ReaderView = {
 
   setupSidecar() {
     const sidecar = document.getElementById('reader-sidecar');
+    const backdrop = document.getElementById('sidecar-backdrop');
     const closeBtn = document.getElementById('close-sidecar');
     const toggleToc = document.getElementById('toggle-toc');
     const toggleUpNext = document.getElementById('toggle-upnext');
@@ -1078,6 +1082,9 @@ const ReaderView = {
 
     // Close button
     closeBtn?.addEventListener('click', () => this.closeSidecar());
+
+    // Click backdrop to dismiss
+    backdrop?.addEventListener('click', () => this.closeSidecar());
 
     // Close on Escape
     const handleEscape = (e) => {
@@ -1109,6 +1116,7 @@ const ReaderView = {
 
   openSidecarPanel(panel) {
     const sidecar = document.getElementById('reader-sidecar');
+    const backdrop = document.getElementById('sidecar-backdrop');
     const titleEl = document.getElementById('sidecar-title');
     const tocContent = document.getElementById('sidecar-toc');
     const upnextContent = document.getElementById('sidecar-upnext');
@@ -1122,6 +1130,7 @@ const ReaderView = {
     this.activeSidecarPanel = panel;
     sidecar?.setAttribute('data-panel', panel);
     sidecar?.classList.remove('hidden');
+    backdrop?.classList.remove('hidden');
 
     // Update header title
     const titles = { toc: 'Contents', upnext: 'Up Next', highlights: 'Highlights' };
@@ -1147,12 +1156,14 @@ const ReaderView = {
 
   closeSidecar() {
     const sidecar = document.getElementById('reader-sidecar');
+    const backdrop = document.getElementById('sidecar-backdrop');
     const toggleToc = document.getElementById('toggle-toc');
     const toggleUpNext = document.getElementById('toggle-upnext');
     const toggleHighlights = document.getElementById('toggle-highlights');
 
     this.activeSidecarPanel = null;
     sidecar?.classList.add('hidden');
+    backdrop?.classList.add('hidden');
     sidecar?.setAttribute('data-panel', 'none');
 
     // Clear all button active states
