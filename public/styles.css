@@ -4128,25 +4128,21 @@ body.view-reader .focus-content {
 }
 
 .reader-view .reader-layout {
-  display: flex;
-  flex: 1;
-  max-width: 100%;
-  margin: 0 auto;
   padding-bottom: 80px; /* Space for player bar */
 }
 
 .reader-view .reader-content {
-  flex: 1;
-  min-width: 0;
-  padding: 2rem 2.5rem;
+  padding: 2rem 2.5rem 2rem calc(2.5rem + 140px); /* extra left padding for viewport-center offset */
 }
 
-/* Article column: max 740px, centered */
+/* Reading well: centered relative to VIEWPORT, not remaining space
+   Center in content area, then shift left by half sidebar width (140px) */
 .reader-view .article-header,
 .reader-view .article-body {
-  max-width: 740px;
+  max-width: 720px;
   margin-left: auto;
   margin-right: auto;
+  transform: translateX(-140px);
 }
 
 .reader-view .article-header {
