@@ -6,6 +6,295 @@ let currentFilter = 'all';
 let searchQuery = '';
 let selectedArticles = new Set();
 
+// Queue state
+let queue = [];
+let queueSettings = {
+  autoAdvance: true,
+  announceTitle: true
+};
+
+// Load queue from localStorage
+function loadQueue() {
+  try {
+    const stored = localStorage.getItem('sqrl-queue');
+    if (stored) {
+      const data = JSON.parse(stored);
+      queue = data.items || [];
+      queueSettings = { ...queueSettings, ...data.settings };
+    }
+  } catch (e) {
+    console.error('Failed to load queue:', e);
+    queue = [];
+  }
+}
+
+// Save queue to localStorage
+function saveQueue() {
+  localStorage.setItem('sqrl-queue', JSON.stringify({
+    items: queue,
+    settings: queueSettings
+  }));
+}
+
+// Add article to queue
+function addToQueue(slug) {
+  if (!queue.includes(slug)) {
+    queue.push(slug);
+    saveQueue();
+    updateQueueUI();
+    pulseBadge();
+  }
+}
+
+// Remove article from queue
+function removeFromQueue(slug) {
+  const index = queue.indexOf(slug);
+  if (index !== -1) {
+    queue.splice(index, 1);
+    saveQueue();
+    updateQueueUI();
+  }
+}
+
+// Toggle article in queue
+function toggleQueue(slug) {
+  if (queue.includes(slug)) {
+    removeFromQueue(slug);
+  } else {
+    addToQueue(slug);
+  }
+}
+
+// Clear entire queue
+function clearQueue() {
+  queue = [];
+  saveQueue();
+  updateQueueUI();
+}
+
+// Reorder queue
+function reorderQueue(fromIndex, toIndex) {
+  const [item] = queue.splice(fromIndex, 1);
+  queue.splice(toIndex, 0, item);
+  saveQueue();
+  updateQueueUI();
+}
+
+// Pulse the badge animation
+function pulseBadge() {
+  const badge = document.getElementById('queue-badge');
+  if (badge) {
+    badge.classList.remove('pulse');
+    void badge.offsetWidth; // Trigger reflow
+    badge.classList.add('pulse');
+  }
+}
+
+// Update all queue UI elements
+function updateQueueUI() {
+  updateQueueBadge();
+  updateQueueDrawer();
+  updateQueueButtons();
+  updateArticleQueueButtons();
+}
+
+// Update badge count
+function updateQueueBadge() {
+  const badge = document.getElementById('queue-badge');
+  const count = document.getElementById('queue-count');
+
+  if (badge) {
+    badge.textContent = queue.length;
+    badge.classList.toggle('hidden', queue.length === 0);
+  }
+  if (count) {
+    count.textContent = `(${queue.length})`;
+  }
+}
+
+// Update queue drawer list
+function updateQueueDrawer() {
+  const list = document.getElementById('queue-list');
+  if (!list) return;
+
+  if (queue.length === 0) {
+    list.innerHTML = '<div class="queue-empty">No articles yet. Click the headphones icon on articles to add them.</div>';
+    return;
+  }
+
+  // Get article data for queued items
+  const queuedArticles = queue.map(slug => articles.find(a => a.slug === slug)).filter(Boolean);
+
+  list.innerHTML = queuedArticles.map((article, index) => {
+    const domain = new URL(article.url).hostname.replace('www.', '');
+    const readTime = Math.ceil(article.word_count / 200);
+    return `
+      <div class="queue-item" data-slug="${article.slug}" data-index="${index}" draggable="true">
+        <span class="queue-item-drag">☰</span>
+        <div class="queue-item-info">
+          <div class="queue-item-title">${escapeHtml(article.title)}</div>
+          <div class="queue-item-meta">${domain} · ${readTime} min</div>
+        </div>
+        <button class="queue-item-remove" data-slug="${article.slug}" aria-label="Remove from Up Next">&times;</button>
+      </div>
+    `;
+  }).join('');
+
+  // Add event listeners for remove buttons
+  list.querySelectorAll('.queue-item-remove').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeFromQueue(btn.dataset.slug);
+    });
+  });
+
+  // Add drag-and-drop handlers
+  setupQueueDragDrop();
+}
+
+// Update queue action buttons disabled state
+function updateQueueButtons() {
+  const hasItems = queue.length > 0;
+  document.getElementById('queue-play')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-pause')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-back')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-forward')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-more-btn')?.toggleAttribute('disabled', !hasItems);
+}
+
+// Update add-to-queue buttons on article cards
+function updateArticleQueueButtons() {
+  document.querySelectorAll('.add-to-queue-btn').forEach(btn => {
+    const slug = btn.dataset.slug;
+    const inQueue = queue.includes(slug);
+    btn.classList.toggle('in-queue', inQueue);
+    btn.title = inQueue ? 'Remove from Up Next' : 'Add to Up Next';
+  });
+}
+
+// Toggle queue drawer visibility
+function toggleQueueDrawer() {
+  const drawer = document.getElementById('queue-drawer');
+  drawer?.classList.toggle('hidden');
+}
+
+// Close queue drawer
+function closeQueueDrawer() {
+  document.getElementById('queue-drawer')?.classList.add('hidden');
+}
+
+// Setup drag and drop for queue items
+function setupQueueDragDrop() {
+  const list = document.getElementById('queue-list');
+  if (!list) return;
+
+  let draggedItem = null;
+  let draggedIndex = -1;
+
+  list.querySelectorAll('.queue-item').forEach(item => {
+    item.addEventListener('dragstart', (e) => {
+      draggedItem = item;
+      draggedIndex = parseInt(item.dataset.index);
+      item.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+
+    item.addEventListener('dragend', () => {
+      item.classList.remove('dragging');
+      draggedItem = null;
+      draggedIndex = -1;
+    });
+
+    item.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    });
+
+    item.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const targetIndex = parseInt(item.dataset.index);
+      if (draggedIndex !== -1 && draggedIndex !== targetIndex) {
+        reorderQueue(draggedIndex, targetIndex);
+      }
+    });
+  });
+}
+
+// Download queue as EPUB
+async function downloadQueueEpub() {
+  if (queue.length === 0) return;
+
+  const btn = document.getElementById('queue-epub');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+  }
+
+  try {
+    const response = await fetch('/api/digest/epub', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slugs: queue })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error);
+    }
+
+    // Download the file
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `digest-${new Date().toISOString().split('T')[0]}.epub`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'EPUB';
+    }
+  }
+}
+
+// Send queue to Kindle
+async function sendQueueToKindle() {
+  if (queue.length === 0) return;
+
+  const btn = document.getElementById('queue-kindle');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+  }
+
+  try {
+    const response = await fetch('/api/digest/kindle/curated', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slugs: queue })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error);
+    }
+
+    alert('Sent to Kindle!');
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Kindle';
+    }
+  }
+}
+
 // Keep lowercase for branding
 function capitalize(str) {
   return str;
@@ -28,8 +317,6 @@ const urlInput = document.getElementById('url-input');
 const saveBtn = document.getElementById('save-btn');
 const searchInput = document.getElementById('search-input');
 const filterBtns = document.querySelectorAll('.filter-btn');
-const digestEpubBtn = document.getElementById('digest-epub-btn');
-const digestKindleBtn = document.getElementById('digest-kindle-btn');
 const bookmarkletLink = document.getElementById('bookmarklet-link');
 const modal = document.getElementById('modal');
 const modalTitle = document.getElementById('modal-title');
@@ -42,6 +329,15 @@ async function init() {
   await Promise.all([loadFolders(), loadArticles(), loadBookmarklet()]);
   render();
   setupEventListeners();
+
+  loadQueue();
+  updateQueueUI();
+
+  // Restore settings checkboxes
+  const autoAdvanceEl = document.getElementById('queue-auto-advance');
+  const announceTitleEl = document.getElementById('queue-announce-title');
+  if (autoAdvanceEl) autoAdvanceEl.checked = queueSettings.autoAdvance;
+  if (announceTitleEl) announceTitleEl.checked = queueSettings.announceTitle;
 }
 
 // API calls
@@ -209,6 +505,12 @@ function renderArticles() {
         </div>
         </a>
         <div class="article-actions">
+          <button class="add-to-queue-btn icon-btn" data-slug="${a.slug}" title="Add to Up Next">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+            </svg>
+          </button>
           <button class="icon-btn archive-btn" data-slug="${a.slug}" data-folder="${a.folder}" title="Archive">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="21 8 21 21 3 21 3 8"/>
@@ -279,6 +581,17 @@ function renderArticles() {
       }
     });
   });
+
+  // Add queue button handlers
+  articleList.querySelectorAll('.add-to-queue-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleQueue(btn.dataset.slug);
+    });
+  });
+
+  updateArticleQueueButtons();
 }
 
 // Bulk actions
@@ -387,30 +700,6 @@ function setupEventListeners() {
     render();
   });
 
-  // Digest buttons
-  digestEpubBtn.addEventListener('click', () => {
-    window.location.href = '/api/digest/epub';
-  });
-
-  digestKindleBtn.addEventListener('click', async () => {
-    digestKindleBtn.disabled = true;
-    digestKindleBtn.textContent = 'Sending...';
-
-    try {
-      const res = await fetch('/api/digest/kindle', { method: 'POST' });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error);
-      }
-      alert('Sent to Kindle!');
-    } catch (err) {
-      alert('Error: ' + err.message);
-    } finally {
-      digestKindleBtn.disabled = false;
-      digestKindleBtn.textContent = 'Send to Kindle';
-    }
-  });
-
   // Modal
   modalCancel.addEventListener('click', hideModal);
 
@@ -442,7 +731,10 @@ function setupEventListeners() {
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hideModal();
+    if (e.key === 'Escape') {
+      hideModal();
+      closeQueueDrawer();
+    }
   });
 
   // Theme picker
@@ -450,6 +742,161 @@ function setupEventListeners() {
 
   // Mobile sidebar
   setupMobileSidebar();
+
+  // Queue drawer toggle
+  document.getElementById('queue-toggle')?.addEventListener('click', toggleQueueDrawer);
+  document.getElementById('queue-close')?.addEventListener('click', closeQueueDrawer);
+
+  // Queue playback controls
+  document.getElementById('queue-play')?.addEventListener('click', () => {
+    // Resume if paused, otherwise start fresh
+    if (queuePlayerState.paused) {
+      resumeQueuePlayback();
+    } else {
+      startQueuePlayback();
+    }
+  });
+  document.getElementById('queue-pause')?.addEventListener('click', pauseQueuePlayback);
+  document.getElementById('queue-back')?.addEventListener('click', goToPreviousArticle);
+  document.getElementById('queue-forward')?.addEventListener('click', goToNextArticle);
+
+  // Queue more menu toggle
+  const moreBtn = document.getElementById('queue-more-btn');
+  const moreMenu = document.getElementById('queue-more-menu');
+  moreBtn?.addEventListener('click', () => {
+    moreMenu?.classList.toggle('hidden');
+  });
+
+  // Close more menu when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.queue-more')) {
+      moreMenu?.classList.add('hidden');
+    }
+  });
+
+  // Queue menu actions
+  document.getElementById('queue-clear')?.addEventListener('click', () => {
+    moreMenu?.classList.add('hidden');
+    if (confirm('Clear all items from Up Next?')) {
+      clearQueue();
+    }
+  });
+
+  document.getElementById('queue-epub')?.addEventListener('click', () => {
+    moreMenu?.classList.add('hidden');
+    downloadQueueEpub();
+  });
+
+  document.getElementById('queue-kindle')?.addEventListener('click', () => {
+    moreMenu?.classList.add('hidden');
+    sendQueueToKindle();
+  });
+
+  // Queue settings
+  document.getElementById('queue-auto-advance')?.addEventListener('change', (e) => {
+    queueSettings.autoAdvance = e.target.checked;
+    saveQueue();
+  });
+
+  document.getElementById('queue-announce-title')?.addEventListener('change', (e) => {
+    queueSettings.announceTitle = e.target.checked;
+    saveQueue();
+  });
+
+  // Queue voice and speed settings
+  setupQueueVoiceSettings();
+}
+
+// Setup voice selection and speed controls for queue TTS
+function setupQueueVoiceSettings() {
+  const voiceSelect = document.getElementById('queue-voice-select');
+  const speedSlider = document.getElementById('queue-speed-slider');
+  const speedValue = document.getElementById('queue-speed-value');
+
+  if (!voiceSelect || !speedSlider) return;
+
+  // Preferred voices (same as reader)
+  const PREFERRED_VOICES = [
+    'Premium', 'Enhanced', 'Ava', 'Zoe', 'Allison', 'Susan',
+    'Samantha', 'Daniel', 'Karen', 'Moira', 'Fiona', 'Tessa',
+    'Google US English', 'Google UK English'
+  ];
+
+  // Populate voices
+  function populateVoices() {
+    const voices = speechSynthesis.getVoices();
+    const englishVoices = voices.filter(v => v.lang.startsWith('en'));
+
+    // Filter to preferred voices, keeping original index
+    const preferredVoices = englishVoices
+      .map((v, idx) => ({ voice: v, index: idx }))
+      .filter(({ voice }) => PREFERRED_VOICES.some(pref => voice.name.includes(pref)));
+
+    // Fallback to all English if no preferred found
+    const voicesToShow = preferredVoices.length > 0 ? preferredVoices :
+      englishVoices.map((v, idx) => ({ voice: v, index: idx }));
+
+    voiceSelect.innerHTML = '';
+    voicesToShow.forEach(({ voice, index }) => {
+      const option = document.createElement('option');
+      option.value = index;
+      option.textContent = voice.name
+        .replace('Microsoft ', '')
+        .replace(' Online (Natural)', '');
+      voiceSelect.appendChild(option);
+    });
+
+    // Restore saved voice
+    const savedVoice = localStorage.getItem('tts-voice');
+    if (savedVoice && voiceSelect.querySelector(`option[value="${savedVoice}"]`)) {
+      voiceSelect.value = savedVoice;
+    } else if (voicesToShow.length > 0) {
+      voiceSelect.value = voicesToShow[0].index;
+    }
+  }
+
+  // Handle voices loaded asynchronously
+  if (speechSynthesis.getVoices().length > 0) {
+    populateVoices();
+  }
+  speechSynthesis.onvoiceschanged = populateVoices;
+
+  // Voice selection change
+  voiceSelect.addEventListener('change', (e) => {
+    localStorage.setItem('tts-voice', e.target.value);
+    // Restart if currently playing to apply new voice
+    if (typeof restartCurrentArticle === 'function') {
+      restartCurrentArticle();
+    }
+  });
+
+  // Speed control
+  const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
+  speedSlider.value = savedRate;
+  speedValue.textContent = savedRate.toFixed(1);
+
+  function updateSpeed(rate) {
+    rate = Math.max(0.5, Math.min(2, Math.round(rate * 10) / 10));
+    speedSlider.value = rate;
+    speedValue.textContent = rate.toFixed(1);
+    localStorage.setItem('tts-rate', rate.toString());
+    // Restart if currently playing to apply new speed
+    if (typeof restartCurrentArticle === 'function') {
+      restartCurrentArticle();
+    }
+  }
+
+  speedSlider.addEventListener('input', (e) => {
+    updateSpeed(parseFloat(e.target.value));
+  });
+
+  document.getElementById('queue-speed-down')?.addEventListener('click', () => {
+    updateSpeed(parseFloat(speedSlider.value) - 0.1);
+  });
+
+  document.getElementById('queue-speed-up')?.addEventListener('click', () => {
+    updateSpeed(parseFloat(speedSlider.value) + 0.1);
+  });
 }
 
 // Theme picker
