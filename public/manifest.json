@@ -1,7 +1,7 @@
 {
-  "name": "sqrl",
-  "short_name": "sqrl",
-  "description": "Stash now. Read later.",
+  "name": "ReadPlay",
+  "short_name": "ReadPlay",
+  "description": "Spotify for reading",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F0EEE9",

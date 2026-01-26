@@ -89,7 +89,7 @@ router.get('/articles', async (req: Request, res: Response) => {
   }
 });
 
-// Get single article
+// Get single article (also updates lastAccessed for decay tracking)
 router.get('/articles/:slug', async (req: Request<{ slug: string }>, res: Response) => {
   try {
     const article = await getArticle(req.params.slug);
@@ -97,6 +97,12 @@ router.get('/articles/:slug', async (req: Request<{ slug: string }>, res: Respon
       res.status(404).json({ error: 'Article not found' });
       return;
     }
+
+    // Update lastAccessed timestamp (fire and forget - don't wait)
+    updateArticle(req.params.slug, {
+      lastAccessed: new Date().toISOString().split('T')[0]
+    }).catch(() => { /* ignore errors updating lastAccessed */ });
+
     res.json(article);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });

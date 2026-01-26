@@ -1,197 +1,314 @@
-// State
+// sqrl Focus UI - Now / Up Next Dashboard
+// State is managed by state.js (window.sqrlState)
+// Player is managed by global-player.js (window.globalPlayer)
+
 let articles = [];
-let folders = [];
-let currentFolder = null;
-let currentFilter = 'all';
-let searchQuery = '';
-let selectedArticles = new Set();
+let articlesMap = new Map(); // slug -> article for quick lookup
 
-// Queue state
-let queue = [];
-let queueSettings = {
-  autoAdvance: true,
-  announceTitle: true
-};
+// DOM elements
+const urlInput = document.getElementById('url-input');
+const saveBtn = document.getElementById('save-btn');
+const nowCard = document.getElementById('now-card');
+const upNextList = document.getElementById('up-next-list');
+const upNextCount = document.getElementById('up-next-count');
+const queueTotalTime = document.getElementById('queue-total-time');
+const upNextFull = document.getElementById('up-next-full');
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modal-title');
+const modalBody = document.getElementById('modal-body');
+const modalCancel = document.getElementById('modal-cancel');
+const modalConfirm = document.getElementById('modal-confirm');
 
-// Load queue from localStorage
-function loadQueue() {
-  try {
-    const stored = localStorage.getItem('sqrl-queue');
-    if (stored) {
-      const data = JSON.parse(stored);
-      queue = data.items || [];
-      queueSettings = { ...queueSettings, ...data.settings };
-    }
-  } catch (e) {
-    console.error('Failed to load queue:', e);
-    queue = [];
+// Initialize
+async function init() {
+  await loadArticles();
+  render();
+  setupEventListeners();
+  setupPlayerListeners();
+  checkStaleItems();
+}
+
+// API calls
+async function loadArticles() {
+  const res = await fetch('/api/articles');
+  articles = await res.json();
+  articlesMap.clear();
+  articles.forEach(a => articlesMap.set(a.slug, a));
+}
+
+async function saveArticleUrl(url, force = false) {
+  const res = await fetch('/api/articles', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, force })
+  });
+
+  if (res.status === 409) {
+    const data = await res.json();
+    return { duplicate: true, existing: data.existing };
   }
-}
 
-// Save queue to localStorage
-function saveQueue() {
-  localStorage.setItem('sqrl-queue', JSON.stringify({
-    items: queue,
-    settings: queueSettings
-  }));
-}
-
-// Add article to queue
-function addToQueue(slug) {
-  if (!queue.includes(slug)) {
-    queue.push(slug);
-    saveQueue();
-    updateQueueUI();
-    pulseBadge();
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error);
   }
+
+  return res.json();
 }
 
-// Remove article from queue
-function removeFromQueue(slug) {
-  const index = queue.indexOf(slug);
-  if (index !== -1) {
-    queue.splice(index, 1);
-    saveQueue();
-    updateQueueUI();
-  }
+async function deleteArticle(slug) {
+  await fetch(`/api/articles/${slug}`, { method: 'DELETE' });
 }
 
-// Toggle article in queue
-function toggleQueue(slug) {
-  if (queue.includes(slug)) {
-    removeFromQueue(slug);
-  } else {
-    addToQueue(slug);
-  }
+async function archiveArticle(slug) {
+  await fetch(`/api/articles/${slug}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folder: 'archived', read: true })
+  });
 }
 
-// Clear entire queue
-function clearQueue() {
-  queue = [];
-  saveQueue();
-  updateQueueUI();
+// Rendering
+function render() {
+  renderNowCard();
+  renderUpNextList();
+  updateNavCount();
 }
 
-// Reorder queue
-function reorderQueue(fromIndex, toIndex) {
-  const [item] = queue.splice(fromIndex, 1);
-  queue.splice(toIndex, 0, item);
-  saveQueue();
-  updateQueueUI();
-}
+function renderNowCard() {
+  const queue = window.sqrlState?.getQueue() || [];
+  const nowSlug = queue[0];
 
-// Pulse the badge animation
-function pulseBadge() {
-  const badge = document.getElementById('queue-badge');
-  if (badge) {
-    badge.classList.remove('pulse');
-    void badge.offsetWidth; // Trigger reflow
-    badge.classList.add('pulse');
-  }
-}
-
-// Update all queue UI elements
-function updateQueueUI() {
-  updateQueueBadge();
-  updateQueueDrawer();
-  updateQueueButtons();
-  updateArticleQueueButtons();
-}
-
-// Update badge count
-function updateQueueBadge() {
-  const badge = document.getElementById('queue-badge');
-  const count = document.getElementById('queue-count');
-
-  if (badge) {
-    badge.textContent = queue.length;
-    badge.classList.toggle('hidden', queue.length === 0);
-  }
-  if (count) {
-    count.textContent = `(${queue.length})`;
-  }
-}
-
-// Update queue drawer list
-function updateQueueDrawer() {
-  const list = document.getElementById('queue-list');
-  if (!list) return;
-
-  if (queue.length === 0) {
-    list.innerHTML = '<div class="queue-empty">No articles yet. Click the headphones icon on articles to add them.</div>';
+  if (!nowSlug) {
+    nowCard.classList.add('empty');
+    nowCard.innerHTML = `
+      <div class="now-empty">
+        <p>Nothing playing</p>
+        <span>Add articles to your queue, then tap play</span>
+      </div>
+    `;
     return;
   }
 
-  // Get article data for queued items
-  const queuedArticles = queue.map(slug => articles.find(a => a.slug === slug)).filter(Boolean);
+  const article = articlesMap.get(nowSlug);
+  if (!article) {
+    nowCard.classList.add('empty');
+    nowCard.innerHTML = `
+      <div class="now-empty">
+        <p>Article not found</p>
+        <span>The queued article may have been deleted</span>
+      </div>
+    `;
+    return;
+  }
 
-  list.innerHTML = queuedArticles.map((article, index) => {
+  nowCard.classList.remove('empty');
+
+  const domain = new URL(article.url).hostname.replace('www.', '');
+  const readTime = Math.ceil(article.word_count / 200);
+  const progress = article.progress?.percent || 0;
+  const timeRemaining = progress > 0
+    ? Math.ceil(readTime * (1 - progress / 100))
+    : readTime;
+
+  const faviconUrl = getFaviconUrl(domain);
+  const playerStatus = window.globalPlayer?.getPlayerStatus() || {};
+  const isPlaying = playerStatus.state === 'playing' && playerStatus.slug === nowSlug;
+  const isPaused = playerStatus.state === 'paused' && playerStatus.slug === nowSlug;
+
+  nowCard.innerHTML = `
+    <div class="now-card-content">
+      <div class="now-card-info">
+        <img class="now-card-favicon" src="${faviconUrl}" alt="" width="24" height="24" onerror="this.style.display='none'">
+        <div class="now-card-text">
+          <h3 class="now-card-title">${escapeHtml(article.title)}</h3>
+          <div class="now-card-meta">
+            <span>${domain}</span>
+            ${article.author ? `<span>${escapeHtml(article.author)}</span>` : ''}
+            <span>${timeRemaining} min ${progress > 0 ? 'left' : ''}</span>
+          </div>
+        </div>
+      </div>
+      ${progress > 0 ? `
+        <div class="now-card-progress">
+          <div class="now-card-progress-fill" style="width: ${progress}%"></div>
+        </div>
+      ` : ''}
+      <div class="now-card-actions">
+        <a href="/reader.html?slug=${nowSlug}" class="now-card-btn primary">
+          ${progress > 0 ? 'Continue Reading' : 'Start Reading'}
+        </a>
+        <button class="now-card-btn ${isPlaying ? 'active' : ''}" id="now-listen-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            ${isPlaying ? '<rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/>' : '<polygon points="5 3 19 12 5 21" fill="currentColor"/>'}
+          </svg>
+          ${isPlaying ? 'Pause' : (isPaused ? 'Resume' : 'Play')}
+        </button>
+        <div class="now-card-overflow">
+          <button class="now-card-overflow-btn" id="now-overflow-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+          </button>
+          <div id="now-overflow-menu" class="now-overflow-menu hidden">
+            <button data-action="archive">Archive</button>
+            <button data-action="delete" class="danger">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Listen button handler
+  document.getElementById('now-listen-btn')?.addEventListener('click', () => {
+    if (isPlaying) {
+      window.globalPlayer?.pausePlayback();
+    } else if (isPaused) {
+      window.globalPlayer?.resumePlayback();
+    } else {
+      window.globalPlayer?.playQueue();
+    }
+  });
+
+  // Overflow menu
+  const overflowBtn = document.getElementById('now-overflow-btn');
+  const overflowMenu = document.getElementById('now-overflow-menu');
+
+  overflowBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    overflowMenu?.classList.toggle('hidden');
+  });
+
+  overflowMenu?.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.action;
+      if (action === 'archive') {
+        window.sqrlState?.removeFromQueue(nowSlug);
+        await archiveArticle(nowSlug);
+        await loadArticles();
+        render();
+      } else if (action === 'delete') {
+        if (confirm('Delete this article?')) {
+          window.sqrlState?.removeFromQueue(nowSlug);
+          await deleteArticle(nowSlug);
+          await loadArticles();
+          render();
+        }
+      }
+      overflowMenu?.classList.add('hidden');
+    });
+  });
+
+  // Close menu on click outside
+  document.addEventListener('click', () => overflowMenu?.classList.add('hidden'));
+}
+
+function renderUpNextList() {
+  const queue = window.sqrlState?.getQueue() || [];
+  const upNext = queue.slice(1); // Skip the "Now" item
+  const QUEUE_MAX = window.sqrlState?.QUEUE_MAX || 7;
+
+  // Update full notice
+  if (upNextFull) {
+    upNextFull.classList.toggle('hidden', queue.length < QUEUE_MAX);
+  }
+
+  if (upNext.length === 0 && queue.length === 0) {
+    upNextList.innerHTML = `
+      <div class="up-next-empty">
+        <p>Queue empty</p>
+        <a href="/later.html">Browse Library</a> to add articles
+      </div>
+    `;
+    updateQueueTotalTime([]);
+    return;
+  }
+
+  if (upNext.length === 0 && queue.length === 1) {
+    upNextList.innerHTML = `
+      <div class="up-next-empty">
+        <p>No more articles queued</p>
+        <a href="/later.html">Add more from Library</a>
+      </div>
+    `;
+    updateQueueTotalTime([]);
+    return;
+  }
+
+  const upNextArticles = upNext.map(slug => articlesMap.get(slug)).filter(Boolean);
+
+  upNextList.innerHTML = upNextArticles.map((article, index) => {
     const domain = new URL(article.url).hostname.replace('www.', '');
     const readTime = Math.ceil(article.word_count / 200);
+    const faviconUrl = getFaviconUrl(domain);
+
     return `
-      <div class="queue-item" data-slug="${article.slug}" data-index="${index}" draggable="true">
-        <span class="queue-item-drag">☰</span>
-        <div class="queue-item-info">
-          <div class="queue-item-title">${escapeHtml(article.title)}</div>
-          <div class="queue-item-meta">${domain} · ${readTime} min</div>
+      <div class="up-next-item" data-slug="${article.slug}" data-index="${index + 1}" draggable="true">
+        <span class="up-next-drag">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/><circle cx="15" cy="18" r="2"/></svg>
+        </span>
+        <img class="up-next-favicon" src="${faviconUrl}" alt="" width="16" height="16" onerror="this.style.display='none'">
+        <div class="up-next-info">
+          <a href="/reader.html?slug=${article.slug}" class="up-next-title">${escapeHtml(article.title)}</a>
+          <div class="up-next-meta">${domain} · ${readTime} min</div>
         </div>
-        <button class="queue-item-remove" data-slug="${article.slug}" aria-label="Remove from Up Next">&times;</button>
+        <button class="up-next-remove" data-slug="${article.slug}" aria-label="Remove">&times;</button>
       </div>
     `;
   }).join('');
 
-  // Add event listeners for remove buttons
-  list.querySelectorAll('.queue-item-remove').forEach(btn => {
+  // Remove button handlers
+  upNextList.querySelectorAll('.up-next-remove').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      removeFromQueue(btn.dataset.slug);
+      window.sqrlState?.removeFromQueue(btn.dataset.slug);
+      render();
     });
   });
 
-  // Add drag-and-drop handlers
-  setupQueueDragDrop();
+  // Drag and drop
+  setupUpNextDragDrop();
+
+  // Update total time
+  updateQueueTotalTime(upNextArticles);
 }
 
-// Update queue action buttons disabled state
-function updateQueueButtons() {
-  const hasItems = queue.length > 0;
-  document.getElementById('queue-play')?.toggleAttribute('disabled', !hasItems);
-  document.getElementById('queue-pause')?.toggleAttribute('disabled', !hasItems);
-  document.getElementById('queue-back')?.toggleAttribute('disabled', !hasItems);
-  document.getElementById('queue-forward')?.toggleAttribute('disabled', !hasItems);
-  document.getElementById('queue-more-btn')?.toggleAttribute('disabled', !hasItems);
-}
+function updateQueueTotalTime(upNextArticles) {
+  if (!queueTotalTime) return;
 
-// Update add-to-queue buttons on article cards
-function updateArticleQueueButtons() {
-  document.querySelectorAll('.add-to-queue-btn').forEach(btn => {
-    const slug = btn.dataset.slug;
-    const inQueue = queue.includes(slug);
-    btn.classList.toggle('in-queue', inQueue);
-    btn.title = inQueue ? 'Remove from Up Next' : 'Add to Up Next';
+  const nowSlug = window.sqrlState?.getNowPlaying();
+  const nowArticle = nowSlug ? articlesMap.get(nowSlug) : null;
+
+  let totalMinutes = 0;
+  if (nowArticle) {
+    totalMinutes += Math.ceil(nowArticle.word_count / 200);
+  }
+  upNextArticles.forEach(a => {
+    totalMinutes += Math.ceil(a.word_count / 200);
   });
+
+  if (totalMinutes > 0) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    queueTotalTime.textContent = hours > 0
+      ? `${hours}h ${minutes}m total`
+      : `${minutes}m total`;
+  } else {
+    queueTotalTime.textContent = '';
+  }
 }
 
-// Toggle queue drawer visibility
-function toggleQueueDrawer() {
-  const drawer = document.getElementById('queue-drawer');
-  drawer?.classList.toggle('hidden');
+function updateNavCount() {
+  const queue = window.sqrlState?.getQueue() || [];
+  if (upNextCount) {
+    upNextCount.textContent = queue.length.toString();
+    upNextCount.classList.toggle('hidden', queue.length === 0);
+  }
 }
 
-// Close queue drawer
-function closeQueueDrawer() {
-  document.getElementById('queue-drawer')?.classList.add('hidden');
-}
-
-// Setup drag and drop for queue items
-function setupQueueDragDrop() {
-  const list = document.getElementById('queue-list');
-  if (!list) return;
-
+function setupUpNextDragDrop() {
   let draggedItem = null;
   let draggedIndex = -1;
 
-  list.querySelectorAll('.queue-item').forEach(item => {
+  upNextList.querySelectorAll('.up-next-item').forEach(item => {
     item.addEventListener('dragstart', (e) => {
       draggedItem = item;
       draggedIndex = parseInt(item.dataset.index);
@@ -214,14 +331,125 @@ function setupQueueDragDrop() {
       e.preventDefault();
       const targetIndex = parseInt(item.dataset.index);
       if (draggedIndex !== -1 && draggedIndex !== targetIndex) {
-        reorderQueue(draggedIndex, targetIndex);
+        window.sqrlState?.reorderQueue(draggedIndex, targetIndex);
+        render();
       }
     });
   });
 }
 
-// Download queue as EPUB
+// Event listeners
+function setupEventListeners() {
+  // Save URL
+  saveBtn?.addEventListener('click', handleSaveUrl);
+  urlInput?.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') handleSaveUrl();
+  });
+
+  // Queue state changes
+  window.sqrlState?.on('queue-changed', () => {
+    render();
+  });
+
+  // Theme picker
+  setupThemePicker();
+
+  // Sidebar navigation
+  setupSidebarNav();
+
+  // Mobile sidebar
+  setupMobileSidebar();
+
+  // Queue menu
+  setupQueueMenu();
+
+  // Player bar controls
+  setupPlayerBar();
+
+  // Stale dismiss
+  document.getElementById('stale-dismiss')?.addEventListener('click', () => {
+    localStorage.setItem('stale-dismissed', new Date().toISOString().split('T')[0]);
+    document.getElementById('stale-prompt')?.classList.add('hidden');
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      hideModal();
+    }
+  });
+}
+
+async function handleSaveUrl() {
+  const url = urlInput?.value.trim();
+  if (!url) return;
+
+  saveBtn.disabled = true;
+  saveBtn.classList.add('loading');
+
+  try {
+    const result = await saveArticleUrl(url);
+
+    if (result.duplicate) {
+      const existing = result.existing;
+      const savedDate = new Date(existing.saved).toLocaleDateString();
+      const action = confirm(
+        `This article was already saved on ${savedDate}.\n\n` +
+        `"${existing.title}"\n\n` +
+        `Click OK to view it, or Cancel to save a new copy.`
+      );
+
+      if (action) {
+        window.location.href = `/reader.html?slug=${existing.slug}`;
+        return;
+      } else {
+        await saveArticleUrl(url, true);
+      }
+    }
+
+    urlInput.value = '';
+    await loadArticles();
+    render();
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.classList.remove('loading');
+  }
+}
+
+function setupQueueMenu() {
+  const moreBtn = document.getElementById('queue-more-btn');
+  const moreMenu = document.getElementById('queue-more-menu');
+
+  moreBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    moreMenu?.classList.toggle('hidden');
+  });
+
+  document.addEventListener('click', () => moreMenu?.classList.add('hidden'));
+
+  document.getElementById('queue-clear')?.addEventListener('click', () => {
+    moreMenu?.classList.add('hidden');
+    if (confirm('Clear all items from Up Next?')) {
+      window.sqrlState?.clearQueue();
+      render();
+    }
+  });
+
+  document.getElementById('queue-epub')?.addEventListener('click', async () => {
+    moreMenu?.classList.add('hidden');
+    await downloadQueueEpub();
+  });
+
+  document.getElementById('queue-kindle')?.addEventListener('click', async () => {
+    moreMenu?.classList.add('hidden');
+    await sendQueueToKindle();
+  });
+}
+
 async function downloadQueueEpub() {
+  const queue = window.sqrlState?.getQueue() || [];
   if (queue.length === 0) return;
 
   const btn = document.getElementById('queue-epub');
@@ -242,7 +470,6 @@ async function downloadQueueEpub() {
       throw new Error(err.error);
     }
 
-    // Download the file
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -257,13 +484,13 @@ async function downloadQueueEpub() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = 'EPUB';
+      btn.textContent = 'Download EPUB';
     }
   }
 }
 
-// Send queue to Kindle
 async function sendQueueToKindle() {
+  const queue = window.sqrlState?.getQueue() || [];
   if (queue.length === 0) return;
 
   const btn = document.getElementById('queue-kindle');
@@ -290,613 +517,185 @@ async function sendQueueToKindle() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = 'Kindle';
+      btn.textContent = 'Send to Kindle';
     }
   }
 }
 
-// Keep lowercase for branding
-function capitalize(str) {
-  return str;
-}
+// Player bar
+function setupPlayerBar() {
+  const playerBar = document.getElementById('global-player-bar');
+  const playBtn = document.getElementById('player-play');
+  const pauseBtn = document.getElementById('player-pause');
+  const prevBtn = document.getElementById('player-prev');
+  const nextBtn = document.getElementById('player-next');
+  const stopBtn = document.getElementById('player-stop');
+  const progressBar = document.getElementById('player-progress-bar');
+  const voiceSelect = document.getElementById('player-voice-select');
+  const speedSelect = document.getElementById('player-speed-select');
 
-// Display names for folders (storage names unchanged for Obsidian compatibility)
-function getFolderDisplayName(folder) {
-  const displayNames = {
-    'inbox': 'Inbox',
-    'read': 'Read',
-    'archived': 'Archived'
-  };
-  return displayNames[folder] || folder.charAt(0).toUpperCase() + folder.slice(1);
-}
-
-// DOM elements
-const articleList = document.getElementById('article-list');
-const folderList = document.getElementById('folder-list');
-const urlInput = document.getElementById('url-input');
-const saveBtn = document.getElementById('save-btn');
-const searchInput = document.getElementById('search-input');
-const filterBtns = document.querySelectorAll('.filter-btn');
-const bookmarkletLink = document.getElementById('bookmarklet-link');
-const modal = document.getElementById('modal');
-const modalTitle = document.getElementById('modal-title');
-const modalBody = document.getElementById('modal-body');
-const modalCancel = document.getElementById('modal-cancel');
-const modalConfirm = document.getElementById('modal-confirm');
-
-// Initialize
-async function init() {
-  await Promise.all([loadFolders(), loadArticles(), loadBookmarklet()]);
-  render();
-  setupEventListeners();
-
-  loadQueue();
-  updateQueueUI();
-
-  // Restore settings checkboxes
-  const autoAdvanceEl = document.getElementById('queue-auto-advance');
-  const announceTitleEl = document.getElementById('queue-announce-title');
-  if (autoAdvanceEl) autoAdvanceEl.checked = queueSettings.autoAdvance;
-  if (announceTitleEl) announceTitleEl.checked = queueSettings.announceTitle;
-}
-
-// API calls
-async function loadArticles() {
-  const res = await fetch('/api/articles');
-  articles = await res.json();
-}
-
-async function loadFolders() {
-  const res = await fetch('/api/folders');
-  folders = await res.json();
-}
-
-async function loadBookmarklet() {
-  if (!bookmarkletLink) return;
-  const res = await fetch('/api/bookmarklet');
-  const data = await res.json();
-  bookmarkletLink.href = data.bookmarklet;
-}
-
-async function saveArticle(url, force = false) {
-  const res = await fetch('/api/articles', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, force })
-  });
-
-  if (res.status === 409) {
-    // Duplicate article
-    const data = await res.json();
-    return { duplicate: true, existing: data.existing };
-  }
-
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.error);
-  }
-
-  return res.json();
-}
-
-async function deleteArticle(slug) {
-  await fetch(`/api/articles/${slug}`, { method: 'DELETE' });
-}
-
-async function moveArticle(slug, folder) {
-  await fetch(`/api/articles/${slug}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ folder })
-  });
-}
-
-// Rendering
-function render() {
-  renderFolders();
-  renderArticles();
-}
-
-function renderFolders() {
-  // Count articles per folder
-  const counts = {};
-  articles.forEach(a => {
-    counts[a.folder] = (counts[a.folder] || 0) + 1;
-  });
-
-  const allCount = articles.length;
-
-  folderList.innerHTML = `
-    <li class="${!currentFolder ? 'active' : ''}" data-folder="">
-      <span>All</span>
-      <span class="count">${allCount}</span>
-    </li>
-    ${folders.map(f => `
-      <li class="${currentFolder === f ? 'active' : ''}" data-folder="${f}">
-        <span>${getFolderDisplayName(f)}</span>
-        <span class="count">${counts[f] || 0}</span>
-      </li>
-    `).join('')}
-  `;
-
-  // Add click handlers
-  folderList.querySelectorAll('li').forEach(li => {
-    li.addEventListener('click', () => {
-      currentFolder = li.dataset.folder || null;
-      render();
-      // Close sidebar on mobile
-      if (window.closeMobileSidebar) {
-        window.closeMobileSidebar();
-      }
-    });
-  });
-}
-
-function renderArticles() {
-  let filtered = articles;
-
-  // Filter by folder
-  if (currentFolder) {
-    filtered = filtered.filter(a => a.folder === currentFolder);
-  }
-
-  // Filter by read status
-  if (currentFilter === 'unread') {
-    filtered = filtered.filter(a => !a.read);
-  }
-
-  // Filter by search
-  if (searchQuery) {
-    const q = searchQuery.toLowerCase();
-    filtered = filtered.filter(a =>
-      a.title.toLowerCase().includes(q) ||
-      (a.author && a.author.toLowerCase().includes(q))
-    );
-  }
-
-  if (filtered.length === 0) {
-    articleList.innerHTML = `
-      <div class="empty-state">
-        <h3>No articles</h3>
-        <p>Save an article using the URL box or bookmarklet.</p>
-      </div>
-    `;
-    return;
-  }
-
-  articleList.innerHTML = filtered.map(a => {
-    const domain = new URL(a.url).hostname.replace('www.', '');
-    const readTime = Math.ceil(a.word_count / 200);
-
-    // Use P2 favicon for WordPress.com P2 posts
-    const isP2 = domain.endsWith('.wordpress.com') || domain === 'wordpress.com' || domain.includes('p2');
-    const faviconUrl = isP2
-      ? 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMDAwIi8+PHRleHQgeD0iMTYiIHk9IjIyIiBmb250LWZhbWlseT0ic3lzdGVtLXVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5QMjwvdGV4dD48L3N2Zz4='
-      : `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
-
-    const isSelected = selectedArticles.has(a.slug);
-
-    // Determine progress state
-    const progress = a.progress?.percent || 0;
-    const hasProgress = progress > 0 && !a.read;
-    const isFinished = progress >= 100 && !a.read;
-
-    // Progress label text
-    let progressLabel = '';
-    if (!a.read && progress > 0) {
-      progressLabel = isFinished ? 'Finished' : `${progress}% read`;
-    }
-
-    return `
-      <div class="article-card ${a.read ? 'read' : ''} ${isSelected ? 'selected' : ''} ${hasProgress ? 'has-progress' : ''} ${isFinished ? 'finished' : ''}" data-slug="${a.slug}">
-        <input type="checkbox" class="article-checkbox" data-slug="${a.slug}" ${isSelected ? 'checked' : ''}>
-        <img class="article-favicon" src="${faviconUrl}" alt="" width="16" height="16" onerror="this.style.display='none'">
-        <a href="/reader.html?slug=${a.slug}" class="article-info-link">
-        <div class="article-info">
-          <h3>${escapeHtml(a.title)}</h3>
-          <div class="article-meta">
-            <span>${domain}</span>
-            ${a.author ? `<span>${escapeHtml(a.author)}</span>` : ''}
-            ${a.published ? `<span>${new Date(a.published).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>` : ''}
-            <span>${readTime} min read</span>
-            ${progressLabel ? `<span class="progress-label ${isFinished ? 'finished' : ''}">${progressLabel}</span>` : ''}
-            <span>${getFolderDisplayName(a.folder)}</span>
-          </div>
-        </div>
-        </a>
-        <div class="article-actions">
-          <button class="add-to-queue-btn icon-btn" data-slug="${a.slug}" title="Add to Up Next">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
-              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
-            </svg>
-          </button>
-          <button class="icon-btn archive-btn" data-slug="${a.slug}" data-folder="${a.folder}" title="Archive">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="21 8 21 21 3 21 3 8"/>
-              <rect x="1" y="3" width="22" height="5"/>
-              <line x1="10" y1="12" x2="14" y2="12"/>
-            </svg>
-          </button>
-          <button class="icon-btn delete-btn" data-slug="${a.slug}" title="Delete">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="3 6 5 6 21 6"/>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-              <line x1="10" y1="11" x2="10" y2="17"/>
-              <line x1="14" y1="11" x2="14" y2="17"/>
-            </svg>
-          </button>
-        </div>
-        ${hasProgress ? `<div class="article-progress-bar"><div class="article-progress-fill" style="width: ${progress}%"></div></div>` : ''}
-      </div>
-    `;
-  }).join('');
-
-  // Add checkbox handlers
-  articleList.querySelectorAll('.article-checkbox').forEach(checkbox => {
-    checkbox.addEventListener('change', (e) => {
-      e.stopPropagation();
-      const slug = checkbox.dataset.slug;
-      const card = checkbox.closest('.article-card');
-      if (checkbox.checked) {
-        selectedArticles.add(slug);
-        card?.classList.add('selected');
-      } else {
-        selectedArticles.delete(slug);
-        card?.classList.remove('selected');
-      }
-      updateBulkActions();
-    });
-
-    checkbox.addEventListener('click', (e) => {
-      e.stopPropagation();
-    });
-  });
-
-  // Add archive handlers
-  articleList.querySelectorAll('.archive-btn').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const slug = btn.dataset.slug;
-      const currentFolder = btn.dataset.folder;
-      // Toggle between inbox and archived
-      const newFolder = currentFolder === 'archived' ? 'inbox' : 'archived';
-      await moveArticle(slug, newFolder);
-      await loadArticles();
-      render();
-    });
-  });
-
-  // Add delete handlers
-  articleList.querySelectorAll('.delete-btn').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const slug = btn.dataset.slug;
-      if (confirm('Delete this article?')) {
-        await deleteArticle(slug);
-        await loadArticles();
-        render();
-      }
-    });
-  });
-
-  // Add queue button handlers
-  articleList.querySelectorAll('.add-to-queue-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleQueue(btn.dataset.slug);
-    });
-  });
-
-  updateArticleQueueButtons();
-}
-
-// Bulk actions
-function updateBulkActions() {
-  const bulkActions = document.getElementById('bulk-actions');
-  const bulkCount = document.getElementById('bulk-count');
-
-  if (selectedArticles.size > 0) {
-    bulkActions?.classList.remove('hidden');
-    if (bulkCount) {
-      bulkCount.textContent = `${selectedArticles.size} selected`;
-    }
-  } else {
-    bulkActions?.classList.add('hidden');
-  }
-}
-
-function clearSelection() {
-  selectedArticles.clear();
-  updateBulkActions();
-  render();
-}
-
-async function bulkAction(action) {
-  if (selectedArticles.size === 0) return;
-
-  const slugs = Array.from(selectedArticles);
-
-  try {
-    await fetch('/api/articles/bulk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slugs, action })
-    });
-
-    selectedArticles.clear();
-    await loadArticles();
-    render();
-    updateBulkActions();
-  } catch (err) {
-    alert('Error: ' + err.message);
-  }
-}
-
-// Event listeners
-function setupEventListeners() {
-  // Save URL
-  saveBtn.addEventListener('click', async () => {
-    const url = urlInput.value.trim();
-    if (!url) return;
-
-    saveBtn.disabled = true;
-    saveBtn.classList.add('loading');
-
-    try {
-      const result = await saveArticle(url);
-
-      if (result.duplicate) {
-        // Show duplicate dialog
-        const existing = result.existing;
-        const savedDate = new Date(existing.saved).toLocaleDateString();
-        const action = confirm(
-          `This article was already saved on ${savedDate}.\n\n` +
-          `"${existing.title}"\n\n` +
-          `Click OK to view the existing article, or Cancel to save a new copy.`
-        );
-
-        if (action) {
-          // Go to existing article
-          window.location.href = `/reader.html?slug=${existing.slug}`;
-          return;
-        } else {
-          // Force save a new copy
-          await saveArticle(url, true);
-        }
-      }
-
-      urlInput.value = '';
-      await loadArticles();
-      render();
-    } catch (err) {
-      alert('Error: ' + err.message);
-    } finally {
-      saveBtn.disabled = false;
-      saveBtn.classList.remove('loading');
-    }
-  });
-
-  urlInput.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') saveBtn.click();
-  });
-
-  // Filter buttons
-  filterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      filterBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentFilter = btn.dataset.filter;
-      render();
-    });
-  });
-
-  // Search
-  searchInput.addEventListener('input', (e) => {
-    searchQuery = e.target.value;
-    render();
-  });
-
-  // Modal
-  modalCancel.addEventListener('click', hideModal);
-
-  // Bulk actions
-  document.getElementById('bulk-archive')?.addEventListener('click', () => {
-    if (confirm(`Archive ${selectedArticles.size} article(s)?`)) {
-      bulkAction('archive');
-    }
-  });
-
-  document.getElementById('bulk-delete')?.addEventListener('click', () => {
-    if (confirm(`Delete ${selectedArticles.size} article(s)?`)) {
-      bulkAction('delete');
-    }
-  });
-
-  document.getElementById('bulk-cancel')?.addEventListener('click', clearSelection);
-
-  document.getElementById('bulk-select-all')?.addEventListener('click', () => {
-    // Select all currently visible articles
-    articleList.querySelectorAll('.article-checkbox').forEach(checkbox => {
-      const slug = checkbox.dataset.slug;
-      selectedArticles.add(slug);
-      checkbox.checked = true;
-      checkbox.closest('.article-card')?.classList.add('selected');
-    });
-    updateBulkActions();
-  });
-
-  // Keyboard shortcuts
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      hideModal();
-      closeQueueDrawer();
-    }
-  });
-
-  // Theme picker
-  setupThemePicker();
-
-  // Mobile sidebar
-  setupMobileSidebar();
-
-  // Queue drawer toggle
-  document.getElementById('queue-toggle')?.addEventListener('click', toggleQueueDrawer);
-  document.getElementById('queue-close')?.addEventListener('click', closeQueueDrawer);
-
-  // Queue playback controls
-  document.getElementById('queue-play')?.addEventListener('click', () => {
-    // Resume if paused, otherwise start fresh
-    if (queuePlayerState.paused) {
-      resumeQueuePlayback();
+  playBtn?.addEventListener('click', () => {
+    const status = window.globalPlayer?.getPlayerStatus();
+    if (status?.state === 'paused') {
+      window.globalPlayer?.resumePlayback();
     } else {
-      startQueuePlayback();
-    }
-  });
-  document.getElementById('queue-pause')?.addEventListener('click', pauseQueuePlayback);
-  document.getElementById('queue-back')?.addEventListener('click', goToPreviousArticle);
-  document.getElementById('queue-forward')?.addEventListener('click', goToNextArticle);
-
-  // Queue more menu toggle
-  const moreBtn = document.getElementById('queue-more-btn');
-  const moreMenu = document.getElementById('queue-more-menu');
-  moreBtn?.addEventListener('click', () => {
-    moreMenu?.classList.toggle('hidden');
-  });
-
-  // Close more menu when clicking outside
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.queue-more')) {
-      moreMenu?.classList.add('hidden');
+      window.globalPlayer?.playQueue();
     }
   });
 
-  // Queue menu actions
-  document.getElementById('queue-clear')?.addEventListener('click', () => {
-    moreMenu?.classList.add('hidden');
-    if (confirm('Clear all items from Up Next?')) {
-      clearQueue();
-    }
+  pauseBtn?.addEventListener('click', () => {
+    window.globalPlayer?.pausePlayback();
   });
 
-  document.getElementById('queue-epub')?.addEventListener('click', () => {
-    moreMenu?.classList.add('hidden');
-    downloadQueueEpub();
+  prevBtn?.addEventListener('click', () => {
+    window.globalPlayer?.previousArticle();
   });
 
-  document.getElementById('queue-kindle')?.addEventListener('click', () => {
-    moreMenu?.classList.add('hidden');
-    sendQueueToKindle();
+  nextBtn?.addEventListener('click', () => {
+    window.globalPlayer?.nextArticle();
   });
 
-  // Queue settings
-  document.getElementById('queue-auto-advance')?.addEventListener('change', (e) => {
-    queueSettings.autoAdvance = e.target.checked;
-    saveQueue();
+  stopBtn?.addEventListener('click', () => {
+    window.globalPlayer?.stopPlayback();
   });
 
-  document.getElementById('queue-announce-title')?.addEventListener('change', (e) => {
-    queueSettings.announceTitle = e.target.checked;
-    saveQueue();
+  progressBar?.addEventListener('input', (e) => {
+    window.globalPlayer?.seekToPercent(parseFloat(e.target.value));
   });
 
-  // Queue voice and speed settings
-  setupQueueVoiceSettings();
-}
-
-// Setup voice selection and speed controls for queue TTS
-function setupQueueVoiceSettings() {
-  const voiceSelect = document.getElementById('queue-voice-select');
-  const speedSlider = document.getElementById('queue-speed-slider');
-  const speedValue = document.getElementById('queue-speed-value');
-
-  if (!voiceSelect || !speedSlider) return;
-
-  // Preferred voices (same as reader)
-  const PREFERRED_VOICES = [
-    'Premium', 'Enhanced', 'Ava', 'Zoe', 'Allison', 'Susan',
-    'Samantha', 'Daniel', 'Karen', 'Moira', 'Fiona', 'Tessa',
-    'Google US English', 'Google UK English'
-  ];
-
-  // Populate voices
+  // Voice select - show only practical voices, prioritize premium
   function populateVoices() {
-    const voices = speechSynthesis.getVoices();
-    const englishVoices = voices.filter(v => v.lang.startsWith('en'));
+    if (!voiceSelect) return;
+    const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
 
-    // Filter to preferred voices, keeping original index
-    const preferredVoices = englishVoices
-      .map((v, idx) => ({ voice: v, index: idx }))
-      .filter(({ voice }) => PREFERRED_VOICES.some(pref => voice.name.includes(pref)));
+    // Priority order: Premium/Enhanced first, then common quality voices
+    const priorityNames = [
+      'Zoe (Premium)', 'Ava (Premium)', 'Samantha (Premium)',
+      'Zoe (Enhanced)', 'Ava (Enhanced)', 'Samantha (Enhanced)',
+      'Zoe', 'Ava', 'Samantha', 'Daniel', 'Karen'
+    ];
 
-    // Fallback to all English if no preferred found
-    const voicesToShow = preferredVoices.length > 0 ? preferredVoices :
-      englishVoices.map((v, idx) => ({ voice: v, index: idx }));
+    // Filter to only show priority voices that exist
+    const priorityVoices = priorityNames
+      .map(name => voices.find(v => v.name.includes(name.split(' ')[0]) &&
+        (name.includes('Premium') ? v.name.includes('Premium') :
+         name.includes('Enhanced') ? v.name.includes('Enhanced') :
+         !v.name.includes('Premium') && !v.name.includes('Enhanced'))))
+      .filter(Boolean);
 
-    voiceSelect.innerHTML = '';
-    voicesToShow.forEach(({ voice, index }) => {
-      const option = document.createElement('option');
-      option.value = index;
-      option.textContent = voice.name
-        .replace('Microsoft ', '')
-        .replace(' Online (Natural)', '');
-      voiceSelect.appendChild(option);
-    });
+    // Remove duplicates
+    const uniqueVoices = [...new Map(priorityVoices.map(v => [v.name, v])).values()];
+    const voicesToShow = uniqueVoices.length > 0 ? uniqueVoices : voices.slice(0, 5);
 
-    // Restore saved voice
+    voiceSelect.innerHTML = voicesToShow.map(v => {
+      const originalIndex = voices.indexOf(v);
+      const label = v.name.replace('Microsoft ', '').replace(' Online (Natural)', '');
+      return `<option value="${originalIndex}">${label}</option>`;
+    }).join('');
+
+    // Restore saved voice or default to Zoe Premium
     const savedVoice = localStorage.getItem('tts-voice');
-    if (savedVoice && voiceSelect.querySelector(`option[value="${savedVoice}"]`)) {
+    if (savedVoice && voicesToShow.some(v => voices.indexOf(v).toString() === savedVoice)) {
       voiceSelect.value = savedVoice;
-    } else if (voicesToShow.length > 0) {
-      voiceSelect.value = voicesToShow[0].index;
+    } else {
+      const zoeIndex = voices.findIndex(v => v.name.includes('Zoe') && v.name.includes('Premium'));
+      if (zoeIndex >= 0) {
+        voiceSelect.value = zoeIndex.toString();
+        localStorage.setItem('tts-voice', zoeIndex.toString());
+      } else if (voicesToShow.length > 0) {
+        voiceSelect.value = voices.indexOf(voicesToShow[0]).toString();
+      }
     }
   }
 
-  // Handle voices loaded asynchronously
   if (speechSynthesis.getVoices().length > 0) {
     populateVoices();
   }
   speechSynthesis.onvoiceschanged = populateVoices;
 
-  // Voice selection change
-  voiceSelect.addEventListener('change', (e) => {
+  voiceSelect?.addEventListener('change', (e) => {
     localStorage.setItem('tts-voice', e.target.value);
-    // Restart if currently playing to apply new voice
-    if (typeof restartCurrentArticle === 'function') {
-      restartCurrentArticle();
-    }
+    window.globalPlayer?.changeVoice(parseInt(e.target.value));
   });
 
-  // Speed control
+  // Speed controls
   const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
-  speedSlider.value = savedRate;
-  speedValue.textContent = savedRate.toFixed(1);
+  if (speedSelect) speedSelect.value = savedRate.toString();
 
-  function updateSpeed(rate) {
-    rate = Math.max(0.5, Math.min(2, Math.round(rate * 10) / 10));
-    speedSlider.value = rate;
-    speedValue.textContent = rate.toFixed(1);
+  speedSelect?.addEventListener('change', (e) => {
+    const rate = parseFloat(e.target.value);
     localStorage.setItem('tts-rate', rate.toString());
-    // Restart if currently playing to apply new speed
-    if (typeof restartCurrentArticle === 'function') {
-      restartCurrentArticle();
+    window.globalPlayer?.changeRate(rate);
+  });
+}
+
+function setupPlayerListeners() {
+  const playerBar = document.getElementById('global-player-bar');
+  const playBtn = document.getElementById('player-play');
+  const pauseBtn = document.getElementById('player-pause');
+  const prevBtn = document.getElementById('player-prev');
+  const nextBtn = document.getElementById('player-next');
+  const nowPlaying = document.getElementById('player-now-playing');
+  const progressBar = document.getElementById('player-progress-bar');
+
+  window.globalPlayer?.on('state-changed', ({ state, slug, mode }) => {
+    if (state === 'playing') {
+      playBtn?.classList.add('hidden');
+      pauseBtn?.classList.remove('hidden');
+    } else {
+      playBtn?.classList.remove('hidden');
+      pauseBtn?.classList.add('hidden');
     }
+
+    // Update nav buttons
+    const queue = window.sqrlState?.getQueue() || [];
+    prevBtn?.toggleAttribute('disabled', queue.length <= 1);
+    nextBtn?.toggleAttribute('disabled', queue.length <= 1);
+
+    render(); // Re-render to update Now card state
+  });
+
+  window.globalPlayer?.on('article-changed', ({ article }) => {
+    if (nowPlaying) {
+      nowPlaying.textContent = article?.title || 'Not playing';
+    }
+  });
+
+  window.globalPlayer?.on('progress', ({ percent }) => {
+    if (progressBar) {
+      progressBar.value = percent;
+    }
+  });
+
+  window.globalPlayer?.on('queue-complete', () => {
+    render();
+  });
+}
+
+// Stale items check (Phase 6)
+function checkStaleItems() {
+  const stalePrompt = document.getElementById('stale-prompt');
+  if (!stalePrompt) return;
+
+  const dismissed = localStorage.getItem('stale-dismissed');
+  const today = new Date().toISOString().split('T')[0];
+
+  // Don't show if dismissed today
+  if (dismissed === today) return;
+
+  // Check for stale items (not accessed in 30+ days)
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+  const staleItems = articles.filter(a => {
+    if (a.read) return false;
+    const lastAccessed = a.lastAccessed ? new Date(a.lastAccessed) : new Date(a.saved);
+    return lastAccessed < thirtyDaysAgo;
+  });
+
+  if (staleItems.length > 0) {
+    stalePrompt.classList.remove('hidden');
   }
-
-  speedSlider.addEventListener('input', (e) => {
-    updateSpeed(parseFloat(e.target.value));
-  });
-
-  document.getElementById('queue-speed-down')?.addEventListener('click', () => {
-    updateSpeed(parseFloat(speedSlider.value) - 0.1);
-  });
-
-  document.getElementById('queue-speed-up')?.addEventListener('click', () => {
-    updateSpeed(parseFloat(speedSlider.value) + 0.1);
-  });
 }
 
 // Theme picker
@@ -904,10 +703,6 @@ function setupThemePicker() {
   const toggle = document.getElementById('theme-toggle');
   const menu = document.getElementById('theme-menu');
   const buttons = menu?.querySelectorAll('button');
-
-  function getCurrentTheme() {
-    return document.documentElement.getAttribute('data-theme') || 'default';
-  }
 
   function setTheme(theme) {
     if (theme === 'default') {
@@ -920,14 +715,10 @@ function setupThemePicker() {
   }
 
   function updateActiveButton() {
-    const current = getCurrentTheme();
+    const current = document.documentElement.getAttribute('data-theme') || 'default';
     buttons?.forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-theme') === current);
     });
-  }
-
-  function closeMenu() {
-    menu?.classList.add('hidden');
   }
 
   toggle?.addEventListener('click', (e) => {
@@ -940,36 +731,62 @@ function setupThemePicker() {
       e.stopPropagation();
       const theme = btn.getAttribute('data-theme');
       if (theme) setTheme(theme);
-      closeMenu();
+      menu?.classList.add('hidden');
     });
   });
 
-  document.addEventListener('click', closeMenu);
-
+  document.addEventListener('click', () => menu?.classList.add('hidden'));
   updateActiveButton();
 }
 
-// Modal helpers
-let modalCallback = null;
+// Sidebar navigation
+function setupSidebarNav() {
+  const navItems = document.querySelectorAll('.focus-nav .nav-item[data-section]');
 
-function showModal(title, bodyHtml, onConfirm) {
-  modalTitle.textContent = title;
-  modalBody.innerHTML = bodyHtml;
-  modalCallback = onConfirm;
-  modal.classList.remove('hidden');
+  navItems.forEach(item => {
+    item.addEventListener('click', (e) => {
+      const section = item.dataset.section;
+      const targetId = section === 'now' ? 'now-section' : 'up-next-section';
+      const target = document.getElementById(targetId);
 
-  const input = modalBody.querySelector('input');
-  if (input) input.focus();
+      if (target) {
+        e.preventDefault();
 
-  modalConfirm.onclick = async () => {
-    if (modalCallback) await modalCallback();
-    hideModal();
-  };
-}
+        // Update active state
+        navItems.forEach(nav => nav.classList.remove('active'));
+        item.classList.add('active');
 
-function hideModal() {
-  modal.classList.add('hidden');
-  modalCallback = null;
+        // Scroll to section
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        // Highlight the section header briefly
+        const header = target.querySelector('.section-title');
+        if (header) {
+          header.classList.add('highlight-flash');
+          setTimeout(() => header.classList.remove('highlight-flash'), 1000);
+        }
+
+        // Close mobile sidebar if open
+        window.closeMobileSidebar?.();
+      }
+    });
+  });
+
+  // Update active state on scroll
+  const sections = document.querySelectorAll('#now-section, #up-next-section');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const sectionId = entry.target.id;
+        const section = sectionId === 'now-section' ? 'now' : 'up-next';
+        navItems.forEach(nav => {
+          nav.classList.toggle('active', nav.dataset.section === section);
+        });
+      }
+    });
+  }, { threshold: 0.3 });
+
+  sections.forEach(section => observer.observe(section));
 }
 
 // Mobile sidebar
@@ -1002,16 +819,41 @@ function setupMobileSidebar() {
 
   backdrop?.addEventListener('click', closeSidebar);
 
-  // Close sidebar when pressing Escape
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && sidebar.classList.contains('open')) {
       closeSidebar();
     }
   });
 
-  // Expose closeSidebar globally for folder clicks
   window.closeMobileSidebar = closeSidebar;
 }
+
+// Modal helpers
+let modalCallback = null;
+
+function showModal(title, bodyHtml, onConfirm) {
+  if (modalTitle) modalTitle.textContent = title;
+  if (modalBody) modalBody.innerHTML = bodyHtml;
+  modalCallback = onConfirm;
+  modal?.classList.remove('hidden');
+
+  const input = modalBody?.querySelector('input');
+  if (input) input.focus();
+
+  if (modalConfirm) {
+    modalConfirm.onclick = async () => {
+      if (modalCallback) await modalCallback();
+      hideModal();
+    };
+  }
+}
+
+function hideModal() {
+  modal?.classList.add('hidden');
+  modalCallback = null;
+}
+
+modalCancel?.addEventListener('click', hideModal);
 
 // Utilities
 function escapeHtml(str) {
@@ -1021,6 +863,13 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function getFaviconUrl(domain) {
+  const isP2 = domain.endsWith('.wordpress.com') || domain === 'wordpress.com' || domain.includes('p2');
+  return isP2
+    ? 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMDAwIi8+PHRleHQgeD0iMTYiIHk9IjIyIiBmb250LWZhbWlseT0ic3lzdGVtLXVpLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5QMjwvdGV4dD48L3N2Zz4='
+    : `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
 }
 
 // Start

@@ -63,6 +63,194 @@ async function init() {
   setupReadingOptions();
   setupHighlighter();
   setupFinishedPrompt();
+  setupQueueStatus();
+  setupGlobalPlayerListeners();
+}
+
+// Check if article is in queue and show status
+function setupQueueStatus() {
+  const queueStatus = document.getElementById('queue-status');
+  const queueStatusText = document.getElementById('queue-status-text');
+  if (!queueStatus || !window.sqrlState) return;
+
+  function updateStatus() {
+    const queue = window.sqrlState.getQueue();
+    const position = queue.indexOf(slug);
+
+    if (position === -1) {
+      queueStatus.classList.add('hidden');
+    } else if (position === 0) {
+      queueStatus.classList.remove('hidden');
+      queueStatusText.textContent = 'Now Playing';
+    } else {
+      queueStatus.classList.remove('hidden');
+      queueStatusText.textContent = `Up Next #${position}`;
+    }
+  }
+
+  updateStatus();
+  window.sqrlState.on('queue-changed', updateStatus);
+}
+
+// Setup global player bar (same as dashboard)
+function setupGlobalPlayerListeners() {
+  if (!window.globalPlayer) return;
+
+  const playBtn = document.getElementById('player-play');
+  const pauseBtn = document.getElementById('player-pause');
+  const stopBtn = document.getElementById('player-stop');
+  const prevBtn = document.getElementById('player-prev');
+  const nextBtn = document.getElementById('player-next');
+  const progressBar = document.getElementById('player-progress-bar');
+  const voiceSelect = document.getElementById('player-voice-select');
+  const speedSelect = document.getElementById('player-speed-select');
+  const nowPlaying = document.getElementById('player-now-playing');
+
+  // Play button - start single article playback
+  playBtn?.addEventListener('click', () => {
+    const status = window.globalPlayer?.getPlayerStatus();
+    if (status?.state === 'paused') {
+      window.globalPlayer.resumePlayback();
+    } else {
+      window.globalPlayer.playSingleArticle(contentEl, slug);
+    }
+  });
+
+  pauseBtn?.addEventListener('click', () => {
+    window.globalPlayer?.pausePlayback();
+  });
+
+  stopBtn?.addEventListener('click', () => {
+    window.globalPlayer?.stopPlayback();
+  });
+
+  prevBtn?.addEventListener('click', () => {
+    window.globalPlayer?.previousArticle();
+  });
+
+  nextBtn?.addEventListener('click', () => {
+    window.globalPlayer?.nextArticle();
+  });
+
+  // Progress bar seek
+  progressBar?.addEventListener('input', (e) => {
+    window.globalPlayer?.seekToPercent(parseFloat(e.target.value));
+  });
+
+  // Voice select - show only practical voices, prioritize premium
+  function loadVoices() {
+    const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
+
+    // Priority order: Premium/Enhanced first, then common quality voices
+    const priorityNames = [
+      'Zoe (Premium)', 'Ava (Premium)', 'Samantha (Premium)',
+      'Zoe (Enhanced)', 'Ava (Enhanced)', 'Samantha (Enhanced)',
+      'Zoe', 'Ava', 'Samantha', 'Daniel', 'Karen'
+    ];
+
+    // Filter to only show priority voices that exist
+    const priorityVoices = priorityNames
+      .map(name => voices.find(v => v.name.includes(name.split(' ')[0]) &&
+        (name.includes('Premium') ? v.name.includes('Premium') :
+         name.includes('Enhanced') ? v.name.includes('Enhanced') :
+         !v.name.includes('Premium') && !v.name.includes('Enhanced'))))
+      .filter(Boolean);
+
+    // Remove duplicates (keep first occurrence which is higher priority)
+    const uniqueVoices = [...new Map(priorityVoices.map(v => [v.name, v])).values()];
+    const voicesToShow = uniqueVoices.length > 0 ? uniqueVoices : voices.slice(0, 5);
+
+    if (voiceSelect) {
+      voiceSelect.innerHTML = voicesToShow.map(v => {
+        const originalIndex = voices.indexOf(v);
+        const label = v.name.replace('Microsoft ', '').replace(' Online (Natural)', '');
+        return `<option value="${originalIndex}">${label}</option>`;
+      }).join('');
+
+      // Restore saved voice or default to Zoe Premium if available
+      const savedVoice = localStorage.getItem('tts-voice');
+      if (savedVoice && voicesToShow.some(v => voices.indexOf(v).toString() === savedVoice)) {
+        voiceSelect.value = savedVoice;
+      } else {
+        // Default to first voice (Zoe Premium if available)
+        const zoeIndex = voices.findIndex(v => v.name.includes('Zoe') && v.name.includes('Premium'));
+        if (zoeIndex >= 0) {
+          voiceSelect.value = zoeIndex.toString();
+          localStorage.setItem('tts-voice', zoeIndex.toString());
+        } else if (voicesToShow.length > 0) {
+          voiceSelect.value = voices.indexOf(voicesToShow[0]).toString();
+        }
+      }
+    }
+  }
+
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+
+  voiceSelect?.addEventListener('change', (e) => {
+    localStorage.setItem('tts-voice', e.target.value);
+    window.globalPlayer?.changeVoice(parseInt(e.target.value));
+  });
+
+  // Speed select
+  const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
+  if (speedSelect) speedSelect.value = savedRate.toString();
+
+  speedSelect?.addEventListener('change', (e) => {
+    const rate = parseFloat(e.target.value);
+    localStorage.setItem('tts-rate', rate.toString());
+    window.globalPlayer?.changeRate(rate);
+  });
+
+  // Listen for state changes
+  window.globalPlayer.on('state-changed', ({ state, slug: playingSlug, mode }) => {
+    if (state === 'playing') {
+      playBtn?.classList.add('hidden');
+      pauseBtn?.classList.remove('hidden');
+    } else {
+      playBtn?.classList.remove('hidden');
+      pauseBtn?.classList.add('hidden');
+    }
+
+    // Update nav buttons
+    const queue = window.sqrlState?.getQueue() || [];
+    prevBtn?.toggleAttribute('disabled', queue.length <= 1);
+    nextBtn?.toggleAttribute('disabled', queue.length <= 1);
+  });
+
+  window.globalPlayer.on('progress', ({ percent }) => {
+    if (progressBar) progressBar.value = percent;
+  });
+
+  window.globalPlayer.on('article-changed', ({ slug: newSlug, article: newArticle }) => {
+    if (nowPlaying && newArticle) {
+      nowPlaying.textContent = newArticle.title;
+    }
+    // If queue moved to a different article, redirect there
+    if (newSlug && newSlug !== slug) {
+      setTimeout(() => {
+        window.location.href = `/reader.html?slug=${newSlug}`;
+      }, 500);
+    }
+  });
+
+  // Check if already playing this article - attach DOM for highlighting
+  const status = window.globalPlayer.getPlayerStatus();
+  if (status.slug === slug && status.state !== 'stopped') {
+    window.globalPlayer.attachDOMToPlayback(contentEl, slug);
+    if (nowPlaying && article) nowPlaying.textContent = article.title;
+    if (status.state === 'playing') {
+      playBtn?.classList.add('hidden');
+      pauseBtn?.classList.remove('hidden');
+    }
+  } else if (article) {
+    if (nowPlaying) nowPlaying.textContent = article.title;
+  }
+
+  // Detach DOM when leaving page
+  window.addEventListener('beforeunload', () => {
+    window.globalPlayer?.detachDOM();
+  });
 }
 
 // API calls
@@ -74,6 +262,12 @@ async function loadArticle() {
   }
 
   article = await res.json();
+
+  // Set this article as "Now" - previous Now (if unfinished) goes back to Later
+  if (window.sqrlState?.setNow) {
+    window.sqrlState.setNow(slug);
+  }
+
   renderArticle();
 }
 
@@ -298,8 +492,7 @@ async function saveReadingProgress() {
     await updateArticle({
       progress: {
         elementIndex: currentIndex,
-        percent: readingProgress.percentage,
-        ttsIndex: ttsSavedIndex // Separate TTS position tracking (independent of scroll)
+        percent: readingProgress.percentage
       }
     });
     lastSavedElementIndex = currentIndex;
@@ -473,7 +666,7 @@ function setupTocHighlight() {
     }
 
     // If TTS is playing, don't auto-update (TTS scrolls the page)
-    if (ttsPlaying) return;
+    if (isGlobalPlayerPlaying()) return;
 
     // Find the current section based on scroll position
     let current = headings[0].id; // Default to first
@@ -731,8 +924,6 @@ function setupEventListeners() {
     if (index < spacings.length - 1) setSpacing(spacings[index + 1]);
   });
 
-  // TTS controls
-  setupTTS();
 
   // Move folder
   moveFolder.addEventListener('change', async (e) => {
@@ -803,11 +994,8 @@ function setupEventListeners() {
     }
   });
 
-  // Stop TTS and save progress when navigating away
+  // Save progress when navigating away
   window.addEventListener('beforeunload', () => {
-    if (ttsPlaying) {
-      speechSynthesis.cancel();
-    }
     // Final save of reading progress
     stopProgressSaveInterval();
   });
@@ -820,7 +1008,6 @@ function setupEventListeners() {
     }
   });
 
-  // Note: TTS continues when switching tabs, only stops on navigation away
 }
 
 // Progress tracking
@@ -911,434 +1098,29 @@ function setupReadingOptions() {
   document.addEventListener('click', closeMenu);
 }
 
-// TTS (Text-to-Speech)
-let ttsPlaying = false;
-let ttsPaused = false;
-let ttsSentences = [];
-let ttsCurrentIndex = 0;
-let ttsUtterance = null;
-let ttsSavedIndex = 0; // Separate index for saving TTS position (independent of scroll)
-
-function setupTTS() {
-  const audioPlay = document.getElementById('audio-play');
-  const audioPause = document.getElementById('audio-pause');
-  const audioStop = document.getElementById('audio-stop');
-  const audioVoice = document.getElementById('audio-voice');
-  const audioSlower = document.getElementById('audio-slower');
-  const audioFaster = document.getElementById('audio-faster');
-  const audioSpeedLabel = document.getElementById('audio-speed-label');
-  const audioStatus = document.getElementById('audio-status');
-
-  // Check TTS support
-  if (!('speechSynthesis' in window)) {
-    document.getElementById('audio-player-bar')?.classList.add('hidden');
-    return;
-  }
-
-  // Preferred browser voices (natural-sounding, including premium/enhanced)
-  const PREFERRED_BROWSER_VOICES = [
-    // Premium/Enhanced voices (highest quality) - match by suffix
-    'Premium',
-    'Enhanced',
-    // Explicit premium voice names
-    'Ava',
-    'Zoe',
-    'Allison',
-    'Susan',
-    // Standard high-quality voices
-    'Samantha',           // macOS US female
-    'Daniel',             // macOS UK male
-    'Karen',              // macOS AU female
-    'Moira',              // macOS IE female
-    'Tessa',              // macOS ZA female
-    'Microsoft Zira',     // Windows US female
-    'Microsoft David',    // Windows US male
-    'Google US English',  // Chrome
-    'Google UK English',  // Chrome
-  ];
-
-  function loadBrowserVoices() {
-    if (!('speechSynthesis' in window)) return;
-
-    const voices = speechSynthesis.getVoices();
-    const englishVoices = voices.filter(v => v.lang.startsWith('en'));
-
-    // Filter to preferred voices only, maintaining original index for playback
-    const preferredVoices = englishVoices
-      .map((v, originalIndex) => ({ voice: v, originalIndex }))
-      .filter(({ voice }) =>
-        PREFERRED_BROWSER_VOICES.some(pref => voice.name.includes(pref))
-      );
-
-    // Fallback to all English voices if no preferred ones found
-    const voicesToShow = preferredVoices.length > 0 ? preferredVoices :
-      englishVoices.map((v, i) => ({ voice: v, originalIndex: i }));
-
-    const optionsHtml = '<option value="">Select voice...</option>' +
-      voicesToShow.map(({ voice, originalIndex }) => {
-        const label = voice.name
-          .replace('Microsoft ', '')
-          .replace(' Online (Natural)', '');
-        // Keep (Premium) and (Enhanced) labels visible
-        return `<option value="${originalIndex}">${label}</option>`;
-      }).join('');
-
-    if (audioVoice) audioVoice.innerHTML = optionsHtml;
-
-    // Restore saved voice or default to first preferred
-    const savedVoice = localStorage.getItem('tts-voice');
-    if (savedVoice && audioVoice) {
-      audioVoice.value = savedVoice;
-    } else if (voicesToShow.length > 0 && audioVoice) {
-      audioVoice.value = voicesToShow[0].originalIndex;
-    }
-  }
-
-  // Initial voice load
-  loadBrowserVoices();
-  speechSynthesis.onvoiceschanged = loadBrowserVoices;
-
-  // Rate controls
-  const audioSpeedSlider = document.getElementById('audio-speed-slider');
-  let currentRate = parseFloat(localStorage.getItem('tts-rate')) || 1;
-  // Clamp to valid range
-  currentRate = Math.max(0.5, Math.min(2, currentRate));
-
-  function updateRateDisplay() {
-    if (audioSpeedLabel) audioSpeedLabel.textContent = currentRate + 'x';
-    if (audioSpeedSlider) audioSpeedSlider.value = currentRate.toString();
-    localStorage.setItem('tts-rate', currentRate.toString());
-  }
-
-  function setRate(rate) {
-    currentRate = Math.round(rate * 10) / 10; // Round to nearest 0.1
-    currentRate = Math.max(0.5, Math.min(2, currentRate));
-    updateRateDisplay();
-
-    // If currently playing, restart with new rate
-    if (ttsPlaying && !ttsPaused) {
-      speechSynthesis.cancel();
-      startTTS();
-      updatePlayerState('playing');
-    }
-  }
-
-  updateRateDisplay();
-  audioSlower?.addEventListener('click', () => setRate(currentRate - 0.25));
-  audioFaster?.addEventListener('click', () => setRate(currentRate + 0.25));
-  audioSpeedSlider?.addEventListener('input', (e) => setRate(parseFloat(e.target.value)));
-
-  // Voice selection
-  audioVoice?.addEventListener('change', (e) => {
-    localStorage.setItem('tts-voice', e.target.value);
-  });
-
-  // Update player state
-  function updatePlayerState(state) {
-    if (state === 'playing') {
-      audioPlay?.classList.add('hidden');
-      audioPause?.classList.remove('hidden');
-      if (audioStatus) audioStatus.textContent = 'Playing...';
-    } else if (state === 'paused') {
-      audioPause?.classList.add('hidden');
-      audioPlay?.classList.remove('hidden');
-      if (audioStatus) audioStatus.textContent = 'Paused';
-    } else {
-      audioPlay?.classList.remove('hidden');
-      audioPause?.classList.add('hidden');
-      if (audioStatus) audioStatus.textContent = 'Ready';
-    }
-  }
-
-  // Make updatePlayerState available globally
-  window.updatePlayerState = updatePlayerState;
-
-  // Play handler
-  function handlePlay() {
-    if (ttsPaused) {
-      speechSynthesis.resume();
-      ttsPaused = false;
-      updatePlayerState('playing');
-    } else {
-      // Start from saved TTS position if available
-      const savedIndex = getSavedTtsIndex();
-      startTTS(savedIndex);
-      updatePlayerState('playing');
-    }
-  }
-
-  // Pause handler
-  function handlePause() {
-    speechSynthesis.pause();
-    ttsPaused = true;
-    // Save TTS position when pausing
-    ttsSavedIndex = ttsCurrentIndex;
-    // Trigger immediate save of progress
-    saveReadingProgress();
-    updatePlayerState('paused');
-  }
-
-  // Stop handler
-  function handleStop() {
-    // Save TTS position before stopping
-    ttsSavedIndex = ttsCurrentIndex;
-    // Trigger immediate save of progress
-    saveReadingProgress();
-    stopTTS();
-    updatePlayerState('stopped');
-  }
-
-  audioPlay?.addEventListener('click', handlePlay);
-  audioPause?.addEventListener('click', handlePause);
-  audioStop?.addEventListener('click', handleStop);
-}
-
-function startTTS(fromIndex = 0) {
-  prepareSentences();
-
-  if (ttsSentences.length === 0) {
-    stopTTS();
-    return;
-  }
-
-  ttsPlaying = true;
-  ttsPaused = false;
-  ttsCurrentIndex = Math.max(0, Math.min(fromIndex, ttsSentences.length - 1));
-  ttsSavedIndex = ttsCurrentIndex; // Initialize saved index to match current
-  speakNextSentence();
-}
-
-// Get saved TTS index from article progress (if available)
-function getSavedTtsIndex() {
-  if (article?.progress?.ttsIndex !== undefined && article.progress.ttsIndex > 0) {
-    return article.progress.ttsIndex;
-  }
-  return 0;
+// Helper to check if global player is playing
+function isGlobalPlayerPlaying() {
+  const status = window.globalPlayer?.getPlayerStatus();
+  return status?.state === 'playing';
 }
 
 // Start TTS from a specific heading (used by TOC clicks)
 function startTTSFromHeading(headingId) {
-  // Stop any current playback
-  stopTTS();
-
-  // Prepare sentences first to get the mapping
-  prepareSentences();
-
+  // Use global player to start from heading
+  // First find which sentence index corresponds to this heading
   const heading = document.getElementById(headingId);
-  if (!heading) return;
+  if (!heading || !window.globalPlayer) return;
 
-  // Find the index of the first sentence in or after this heading
-  let startIndex = 0;
-
-  // Get all content elements in DOM order
-  const allElements = contentEl.querySelectorAll('p, h1, h2, h3, h4, li, blockquote');
-  const elementsArray = Array.from(allElements);
-  const headingIndex = elementsArray.indexOf(heading);
-
-  if (headingIndex !== -1) {
-    // Find first sentence that belongs to an element at or after the heading
-    for (let i = 0; i < ttsSentences.length; i++) {
-      const sentenceElIndex = elementsArray.indexOf(ttsSentences[i].element);
-      if (sentenceElIndex >= headingIndex) {
-        startIndex = i;
-        break;
-      }
-    }
+  // Start playing if not already, or seek if playing
+  const status = window.globalPlayer.getPlayerStatus();
+  if (status.state === 'stopped') {
+    window.globalPlayer.playSingleArticle(contentEl, slug);
   }
-
-  // Start TTS from that index
-  ttsPlaying = true;
-  ttsPaused = false;
-  ttsCurrentIndex = startIndex;
-  ttsSavedIndex = startIndex; // Initialize saved index to match starting position
-
-  speakNextSentence();
-  window.updatePlayerState?.('playing');
+  // TODO: Could add seek-to-heading functionality to global player
 }
 
 // Expose for TOC click handler
 window.startTTSFromHeading = startTTSFromHeading;
-
-function prepareSentences() {
-  ttsSentences = [];
-  let wordIndex = 0;
-
-  const elements = contentEl.querySelectorAll('p, h1, h2, h3, h4, li, blockquote');
-
-  elements.forEach(el => {
-    const text = el.textContent || '';
-    const sentences = text.match(/[^.!?]*[.!?]+[\s]*/g) || [text];
-
-    sentences.forEach((sentence) => {
-      const trimmed = sentence.trim();
-      if (trimmed.length > 0) {
-        // Split into words, keeping track of positions
-        const words = [];
-        let charOffset = 0;
-        trimmed.replace(/\S+/g, (word, offset) => {
-          words.push({
-            id: `tts-word-${wordIndex++}`,
-            text: word,
-            charOffset: offset
-          });
-          return word;
-        });
-
-        const spanId = `tts-sentence-${ttsSentences.length}`;
-        ttsSentences.push({ id: spanId, text: trimmed, element: el, words });
-      }
-    });
-  });
-
-  // Wrap words in the DOM
-  elements.forEach(el => {
-    const text = el.textContent || '';
-    const sentences = text.match(/[^.!?]*[.!?]+[\s]*/g) || [text];
-
-    let newHtml = '';
-    let remaining = text;
-
-    sentences.forEach(sentence => {
-      const trimmed = sentence.trim();
-      if (trimmed.length > 0) {
-        const sentenceData = ttsSentences.find(s => s.text === trimmed && s.element === el);
-        if (sentenceData) {
-          const idx = remaining.indexOf(trimmed);
-          if (idx !== -1) {
-            newHtml += remaining.substring(0, idx);
-            // Wrap each word in a span
-            let sentenceHtml = trimmed;
-            // Process words in reverse to maintain positions
-            [...sentenceData.words].reverse().forEach(word => {
-              const before = sentenceHtml.substring(0, word.charOffset);
-              const after = sentenceHtml.substring(word.charOffset + word.text.length);
-              sentenceHtml = before + `<span class="tts-word" id="${word.id}">${word.text}</span>` + after;
-            });
-            newHtml += `<span class="tts-sentence" id="${sentenceData.id}">${sentenceHtml}</span>`;
-            remaining = remaining.substring(idx + trimmed.length);
-          }
-        }
-      }
-    });
-    newHtml += remaining;
-
-    if (newHtml !== text && ttsSentences.some(s => s.element === el)) {
-      el.innerHTML = newHtml;
-    }
-  });
-
-  // Re-index elements after TTS wrapping modified the DOM
-  indexContentElements();
-
-  // Re-setup observer since DOM was modified
-  setupReadingProgressObserver();
-}
-
-function speakNextSentence() {
-  if (ttsCurrentIndex >= ttsSentences.length || !ttsPlaying) {
-    // TTS finished naturally - reached the end of article
-    const finishedNaturally = ttsCurrentIndex >= ttsSentences.length && ttsSentences.length > 0;
-    stopTTS();
-    if (finishedNaturally) {
-      checkArticleFinished('tts');
-    }
-    return;
-  }
-
-  // Update saved index as we progress through sentences
-  ttsSavedIndex = ttsCurrentIndex;
-
-  const current = ttsSentences[ttsCurrentIndex];
-
-  // Scroll sentence into view
-  const sentenceEl = document.getElementById(current.id);
-  if (sentenceEl) {
-    sentenceEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
-  ttsUtterance = new SpeechSynthesisUtterance(current.text);
-
-  const voiceSelect = document.getElementById('audio-voice');
-  const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
-  const selectedIndex = parseInt(voiceSelect?.value);
-
-  if (!isNaN(selectedIndex) && voices[selectedIndex]) {
-    ttsUtterance.voice = voices[selectedIndex];
-  } else {
-    const preferred = voices.find(v =>
-      v.name.includes('Samantha') ||
-      v.name.includes('Karen') ||
-      v.name.includes('Daniel')
-    ) || voices[0];
-    if (preferred) ttsUtterance.voice = preferred;
-  }
-
-  const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
-  ttsUtterance.rate = savedRate;
-  ttsUtterance.pitch = 1.0;
-
-  // Word-by-word highlighting using boundary events
-  ttsUtterance.onboundary = (event) => {
-    if (event.name === 'word') {
-      // Remove previous word highlight
-      document.querySelectorAll('.tts-word.tts-speaking').forEach(el => {
-        el.classList.remove('tts-speaking');
-      });
-
-      // Find the word at this character position
-      const charIndex = event.charIndex;
-      const word = current.words.find(w =>
-        charIndex >= w.charOffset && charIndex < w.charOffset + w.text.length
-      );
-
-      if (word) {
-        const wordEl = document.getElementById(word.id);
-        if (wordEl) {
-          wordEl.classList.add('tts-speaking');
-        }
-      }
-    }
-  };
-
-  ttsUtterance.onend = () => {
-    // Clear word highlight
-    document.querySelectorAll('.tts-word.tts-speaking').forEach(el => {
-      el.classList.remove('tts-speaking');
-    });
-    ttsCurrentIndex++;
-    if (ttsPlaying && !ttsPaused) {
-      speakNextSentence();
-    }
-  };
-  ttsUtterance.onerror = () => stopTTS();
-
-  speechSynthesis.speak(ttsUtterance);
-}
-
-function stopTTS() {
-  speechSynthesis.cancel();
-  ttsUtterance = null;
-
-  ttsPlaying = false;
-  ttsPaused = false;
-
-  // Remove all highlights (sentences and words)
-  document.querySelectorAll('.tts-speaking').forEach(el => {
-    el.classList.remove('tts-speaking');
-  });
-
-  ttsSentences = [];
-  ttsCurrentIndex = 0;
-
-  // Reset player controls
-  const audioPlay = document.getElementById('audio-play');
-  const audioPause = document.getElementById('audio-pause');
-  const audioStatus = document.getElementById('audio-status');
-
-  audioPlay?.classList.remove('hidden');
-  audioPause?.classList.add('hidden');
-  if (audioStatus) audioStatus.textContent = 'Ready';
-}
 
 // Toast notification helper
 function showToast(message, type = 'info') {
@@ -1413,6 +1195,24 @@ function setupFinishedPrompt() {
     hideFinishedPrompt();
     finishedPromptDismissed = true;
 
+    // If in queue, remove from queue and check for next item
+    if (window.sqrlState?.isInQueue(slug)) {
+      const queue = window.sqrlState.getQueue();
+      const position = queue.indexOf(slug);
+
+      // Remove this article from queue
+      window.sqrlState.removeFromQueue(slug);
+
+      // If this was first in queue, show "What's next" with next article
+      if (position === 0) {
+        const newQueue = window.sqrlState.getQueue();
+        if (newQueue.length > 0) {
+          showWhatsNext(newQueue[0]);
+          return;
+        }
+      }
+    }
+
     showToast('Marked as read!');
   });
 
@@ -1421,6 +1221,56 @@ function setupFinishedPrompt() {
     hideFinishedPrompt();
     finishedPromptDismissed = true;
   });
+}
+
+// Show "What's next?" prompt with next article preview
+async function showWhatsNext(nextSlug) {
+  try {
+    const res = await fetch(`/api/articles/${nextSlug}`);
+    if (!res.ok) {
+      showToast('Marked as read!');
+      return;
+    }
+
+    const nextArticle = await res.json();
+    const domain = new URL(nextArticle.url).hostname.replace('www.', '');
+    const readTime = Math.ceil(nextArticle.word_count / 200);
+
+    // Create "What's next" prompt
+    const prompt = document.createElement('div');
+    prompt.className = 'whats-next-prompt';
+    prompt.innerHTML = `
+      <div class="whats-next-content">
+        <div class="whats-next-header">
+          <span class="whats-next-label">What's Next</span>
+          <button class="whats-next-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="whats-next-article">
+          <h4>${escapeHtml(nextArticle.title)}</h4>
+          <div class="whats-next-meta">${domain} · ${readTime} min</div>
+        </div>
+        <div class="whats-next-actions">
+          <a href="/reader.html?slug=${nextSlug}" class="whats-next-btn primary">Continue Reading</a>
+          <button class="whats-next-btn play">Play</button>
+          <a href="/" class="whats-next-btn secondary">Back to Dashboard</a>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(prompt);
+
+    // Event handlers
+    prompt.querySelector('.whats-next-close')?.addEventListener('click', () => {
+      prompt.remove();
+    });
+
+    prompt.querySelector('.whats-next-btn.play')?.addEventListener('click', () => {
+      window.globalPlayer?.playQueue();
+      prompt.remove();
+    });
+  } catch {
+    showToast('Marked as read!');
+  }
 }
 
 // Check if article is finished (for both scroll and TTS)
