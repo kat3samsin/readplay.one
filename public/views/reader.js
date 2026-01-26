@@ -141,13 +141,6 @@ const ReaderView = {
                 <span>Delete</span>
               </button>
             </div>
-
-            <!-- Focus mode toggle -->
-            <button id="toggle-focus" class="reader-action-btn focus-toggle" aria-label="Toggle focus mode" title="Focus mode">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>
-              </svg>
-            </button>
           </div>
         </header>
 
@@ -241,7 +234,6 @@ const ReaderView = {
     await this.loadArticle();
     this.setupEventListeners();
     this.setupReadingOptions();
-    this.setupFocusMode();
     this.setupSidecar();
     this.setupHighlighter();
     this.setupFinishedPrompt();
@@ -857,32 +849,6 @@ const ReaderView = {
       this.showFolderPicker();
       closeAllMenus();
     });
-  },
-
-  setupFocusMode() {
-    const toggleBtn = document.getElementById('toggle-focus');
-    const appEl = document.querySelector('.app');
-
-    // Apply saved focus mode state
-    const focusMode = window.sqrlState?.getFocusMode() || false;
-    if (focusMode) {
-      appEl?.classList.add('focus-mode');
-      toggleBtn?.classList.add('active');
-    }
-
-    // Toggle focus mode on button click
-    toggleBtn?.addEventListener('click', () => {
-      const newState = window.sqrlState?.toggleFocusMode();
-      appEl?.classList.toggle('focus-mode', newState);
-      toggleBtn.classList.toggle('active', newState);
-    });
-
-    // Listen for focus mode changes from other sources
-    const unsub = window.sqrlState?.on('focus-mode-changed', ({ focusMode }) => {
-      appEl?.classList.toggle('focus-mode', focusMode);
-      toggleBtn?.classList.toggle('active', focusMode);
-    });
-    if (unsub) this.listeners.push(unsub);
   },
 
   async showFolderPicker() {

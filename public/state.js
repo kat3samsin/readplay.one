@@ -21,7 +21,6 @@ const sqrlState = {
   queue: [],              // max 7 slugs
   playerState: 'idle',    // idle | playing | paused
   currentSlug: null,      // queue[0] when playing
-  focusMode: false,       // sidebar hidden in reader view
   settings: {
     autoAdvance: true,
     announceTitle: true,
@@ -38,7 +37,6 @@ function initState() {
       const data = JSON.parse(stored);
       sqrlState.queue = Array.isArray(data.queue) ? data.queue.slice(0, QUEUE_MAX) : [];
       sqrlState.settings = { ...sqrlState.settings, ...data.settings };
-      sqrlState.focusMode = data.focusMode || false;
     }
   } catch (e) {
     console.error('Failed to load state:', e);
@@ -56,8 +54,7 @@ function initState() {
 function saveState() {
   const data = {
     queue: sqrlState.queue,
-    settings: sqrlState.settings,
-    focusMode: sqrlState.focusMode
+    settings: sqrlState.settings
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
@@ -324,22 +321,6 @@ function getAllHighlightedSlugs() {
   return slugs;
 }
 
-// Focus mode operations
-function setFocusMode(enabled) {
-  sqrlState.focusMode = enabled;
-  saveState();
-  emitEvent('focus-mode-changed', { focusMode: enabled });
-}
-
-function getFocusMode() {
-  return sqrlState.focusMode;
-}
-
-function toggleFocusMode() {
-  setFocusMode(!sqrlState.focusMode);
-  return sqrlState.focusMode;
-}
-
 // Initialize on load
 initState();
 
@@ -373,11 +354,6 @@ window.sqrlState = {
   saveHighlight,
   removeHighlight,
   getAllHighlightedSlugs,
-
-  // Focus mode
-  setFocusMode,
-  getFocusMode,
-  toggleFocusMode,
 
   // Events
   on
