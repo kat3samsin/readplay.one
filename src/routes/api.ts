@@ -18,13 +18,13 @@ import { generateBookmarklet } from '../utils/bookmarklet.js';
 
 const router: RouterType = Router();
 
-// Save article (URL or raw HTML)
+// Save article (URL, raw HTML, or pre-extracted content)
 router.post('/articles', async (req: Request, res: Response) => {
   try {
-    const { url, html, title, force } = req.body;
+    const { url, html, title, force, content, source, author } = req.body;
 
-    if (!url && !html) {
-      res.status(400).json({ error: 'URL or HTML required' });
+    if (!url && !html && !content) {
+      res.status(400).json({ error: 'URL, HTML, or content required' });
       return;
     }
 
@@ -46,16 +46,28 @@ router.post('/articles', async (req: Request, res: Response) => {
     }
 
     let article;
-    if (html) {
+
+    // Check if content was pre-extracted (Twitter, Reddit, etc.)
+    if (content && source) {
+      // Content is already markdown from browser extension
+      article = {
+        title: title || 'Untitled',
+        author: author || '',
+        url: url || '',
+        content: content,
+        source: source
+      };
+    } else if (html) {
       // Bookmarklet sent raw HTML
       article = extractFromHtml(html, url);
+      // Convert HTML content to markdown
+      article.content = htmlToMarkdown(article.content);
     } else {
       // Just a URL, fetch it
       article = await extractFromUrl(url);
+      // Convert HTML content to markdown
+      article.content = htmlToMarkdown(article.content);
     }
-
-    // Convert HTML content to markdown
-    article.content = htmlToMarkdown(article.content);
 
     const result = await saveArticle(article);
     res.json({ success: true, ...result });

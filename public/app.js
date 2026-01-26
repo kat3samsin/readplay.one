@@ -179,8 +179,20 @@ function renderArticles() {
       : `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
 
     const isSelected = selectedArticles.has(a.slug);
+
+    // Determine progress state
+    const progress = a.progress?.percent || 0;
+    const hasProgress = progress > 0 && !a.read;
+    const isFinished = progress >= 100 && !a.read;
+
+    // Progress label text
+    let progressLabel = '';
+    if (!a.read && progress > 0) {
+      progressLabel = isFinished ? 'Finished' : `${progress}% read`;
+    }
+
     return `
-      <div class="article-card ${a.read ? 'read' : ''} ${isSelected ? 'selected' : ''}" data-slug="${a.slug}">
+      <div class="article-card ${a.read ? 'read' : ''} ${isSelected ? 'selected' : ''} ${hasProgress ? 'has-progress' : ''} ${isFinished ? 'finished' : ''}" data-slug="${a.slug}">
         <input type="checkbox" class="article-checkbox" data-slug="${a.slug}" ${isSelected ? 'checked' : ''}>
         <img class="article-favicon" src="${faviconUrl}" alt="" width="16" height="16" onerror="this.style.display='none'">
         <a href="/reader.html?slug=${a.slug}" class="article-info-link">
@@ -191,6 +203,7 @@ function renderArticles() {
             ${a.author ? `<span>${escapeHtml(a.author)}</span>` : ''}
             ${a.published ? `<span>${new Date(a.published).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>` : ''}
             <span>${readTime} min read</span>
+            ${progressLabel ? `<span class="progress-label ${isFinished ? 'finished' : ''}">${progressLabel}</span>` : ''}
             <span>${getFolderDisplayName(a.folder)}</span>
           </div>
         </div>
@@ -212,6 +225,7 @@ function renderArticles() {
             </svg>
           </button>
         </div>
+        ${hasProgress ? `<div class="article-progress-bar"><div class="article-progress-fill" style="width: ${progress}%"></div></div>` : ''}
       </div>
     `;
   }).join('');

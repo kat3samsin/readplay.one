@@ -5,13 +5,14 @@ export interface Article {
   content: string;
   textContent?: string;
   excerpt?: string;
-  wordCount: number;
+  wordCount?: number;
   publishedDate?: string | null;
   saved?: string;
   read?: boolean;
   word_count?: number;
   folder?: string;
   slug?: string;
+  source?: string;  // twitter, reddit, web
 }
 
 export interface ArticleMeta {
@@ -24,6 +25,7 @@ export interface ArticleMeta {
   saved: string;
   read: boolean;
   word_count: number;
+  progress?: Progress;
 }
 
 export interface SaveResult {
@@ -35,6 +37,12 @@ export interface SaveResult {
 export interface UpdateResult {
   slug: string;
   folder: string;
+}
+
+export interface Progress {
+  elementIndex: number;   // index of element at top of viewport
+  percent: number;        // for display
+  ttsIndex?: number;      // element where TTS last stopped
 }
 
 export interface EpubOptions {
