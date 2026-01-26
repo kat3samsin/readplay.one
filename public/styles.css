@@ -2131,6 +2131,29 @@ a:hover {
   font-weight: 400;
 }
 
+.queue-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.queue-more-toggle {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.queue-more-toggle:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
 .queue-close-btn {
   background: none;
   border: none;
@@ -2274,6 +2297,169 @@ a:hover {
 .queue-action-btn.danger:hover:not(:disabled) {
   border-color: var(--color-danger);
   color: var(--color-danger);
+}
+
+.queue-controls {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.queue-now-playing {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  min-height: 1.2em;
+}
+
+.queue-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.7rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-progress span {
+  min-width: 3em;
+}
+
+.queue-progress span:first-child {
+  text-align: right;
+}
+
+.queue-progress span:last-child {
+  text-align: left;
+}
+
+.queue-progress input[type="range"] {
+  flex: 1;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--color-border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.queue-progress input[type="range"]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.queue-progress input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  background: var(--color-accent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.queue-progress input[type="range"]:disabled::-webkit-slider-thumb {
+  cursor: default;
+}
+
+.queue-playback {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  align-items: center;
+}
+
+.queue-playback .audio-btn {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  padding: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.queue-playback .audio-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.queue-playback .audio-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.queue-playback .audio-btn.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-bg);
+  padding: 0.625rem;
+}
+
+.queue-playback .audio-btn.primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.queue-more {
+  position: relative;
+}
+
+.queue-more-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 0.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 140px;
+  z-index: 100;
+}
+
+.queue-more-menu.hidden {
+  display: none;
+}
+
+.queue-more-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.queue-more-menu button:hover {
+  background: var(--color-bg);
+}
+
+.queue-more-menu button.danger {
+  color: var(--color-danger);
+}
+
+.queue-more-menu button.danger:hover {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.queue-more-menu .menu-divider {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 0.25rem 0;
 }
 
 .queue-player {

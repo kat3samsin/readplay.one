@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sqrl-v13';
+const CACHE_NAME = 'sqrl-v22';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   '/highlights.html',
   '/app.js',
   '/reader.js',
+  '/queue-player.js',
   '/styles.css',
   '/icon.svg',
   '/apple-touch-icon.png',

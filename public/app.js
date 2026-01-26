@@ -118,7 +118,7 @@ function updateQueueDrawer() {
   if (!list) return;
 
   if (queue.length === 0) {
-    list.innerHTML = '<div class="queue-empty">No articles in queue. Click + on articles to add them.</div>';
+    list.innerHTML = '<div class="queue-empty">No articles yet. Click the headphones icon on articles to add them.</div>';
     return;
   }
 
@@ -135,7 +135,7 @@ function updateQueueDrawer() {
           <div class="queue-item-title">${escapeHtml(article.title)}</div>
           <div class="queue-item-meta">${domain} · ${readTime} min</div>
         </div>
-        <button class="queue-item-remove" data-slug="${article.slug}" aria-label="Remove from queue">&times;</button>
+        <button class="queue-item-remove" data-slug="${article.slug}" aria-label="Remove from Up Next">&times;</button>
       </div>
     `;
   }).join('');
@@ -156,9 +156,10 @@ function updateQueueDrawer() {
 function updateQueueButtons() {
   const hasItems = queue.length > 0;
   document.getElementById('queue-play')?.toggleAttribute('disabled', !hasItems);
-  document.getElementById('queue-epub')?.toggleAttribute('disabled', !hasItems);
-  document.getElementById('queue-kindle')?.toggleAttribute('disabled', !hasItems);
-  document.getElementById('queue-clear')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-pause')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-back')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-forward')?.toggleAttribute('disabled', !hasItems);
+  document.getElementById('queue-more-btn')?.toggleAttribute('disabled', !hasItems);
 }
 
 // Update add-to-queue buttons on article cards
@@ -167,7 +168,7 @@ function updateArticleQueueButtons() {
     const slug = btn.dataset.slug;
     const inQueue = queue.includes(slug);
     btn.classList.toggle('in-queue', inQueue);
-    btn.title = inQueue ? 'Remove from queue' : 'Add to queue';
+    btn.title = inQueue ? 'Remove from Up Next' : 'Add to Up Next';
   });
 }
 
@@ -504,7 +505,7 @@ function renderArticles() {
         </div>
         </a>
         <div class="article-actions">
-          <button class="add-to-queue-btn icon-btn" data-slug="${a.slug}" title="Add to queue">
+          <button class="add-to-queue-btn icon-btn" data-slug="${a.slug}" title="Add to Up Next">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
               <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
@@ -746,16 +747,50 @@ function setupEventListeners() {
   document.getElementById('queue-toggle')?.addEventListener('click', toggleQueueDrawer);
   document.getElementById('queue-close')?.addEventListener('click', closeQueueDrawer);
 
-  // Queue actions
+  // Queue playback controls
+  document.getElementById('queue-play')?.addEventListener('click', () => {
+    // Resume if paused, otherwise start fresh
+    if (queuePlayerState.paused) {
+      resumeQueuePlayback();
+    } else {
+      startQueuePlayback();
+    }
+  });
+  document.getElementById('queue-pause')?.addEventListener('click', pauseQueuePlayback);
+  document.getElementById('queue-back')?.addEventListener('click', goToPreviousArticle);
+  document.getElementById('queue-forward')?.addEventListener('click', goToNextArticle);
+
+  // Queue more menu toggle
+  const moreBtn = document.getElementById('queue-more-btn');
+  const moreMenu = document.getElementById('queue-more-menu');
+  moreBtn?.addEventListener('click', () => {
+    moreMenu?.classList.toggle('hidden');
+  });
+
+  // Close more menu when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.queue-more')) {
+      moreMenu?.classList.add('hidden');
+    }
+  });
+
+  // Queue menu actions
   document.getElementById('queue-clear')?.addEventListener('click', () => {
-    if (confirm('Clear all items from queue?')) {
+    moreMenu?.classList.add('hidden');
+    if (confirm('Clear all items from Up Next?')) {
       clearQueue();
     }
   });
 
-  document.getElementById('queue-epub')?.addEventListener('click', downloadQueueEpub);
-  document.getElementById('queue-kindle')?.addEventListener('click', sendQueueToKindle);
-  document.getElementById('queue-play')?.addEventListener('click', startQueuePlayback);
+  document.getElementById('queue-epub')?.addEventListener('click', () => {
+    moreMenu?.classList.add('hidden');
+    downloadQueueEpub();
+  });
+
+  document.getElementById('queue-kindle')?.addEventListener('click', () => {
+    moreMenu?.classList.add('hidden');
+    sendQueueToKindle();
+  });
 
   // Queue settings
   document.getElementById('queue-auto-advance')?.addEventListener('change', (e) => {
@@ -829,6 +864,10 @@ function setupQueueVoiceSettings() {
   // Voice selection change
   voiceSelect.addEventListener('change', (e) => {
     localStorage.setItem('tts-voice', e.target.value);
+    // Restart if currently playing to apply new voice
+    if (typeof restartCurrentArticle === 'function') {
+      restartCurrentArticle();
+    }
   });
 
   // Speed control
@@ -841,6 +880,10 @@ function setupQueueVoiceSettings() {
     speedSlider.value = rate;
     speedValue.textContent = rate.toFixed(1);
     localStorage.setItem('tts-rate', rate.toString());
+    // Restart if currently playing to apply new speed
+    if (typeof restartCurrentArticle === 'function') {
+      restartCurrentArticle();
+    }
   }
 
   speedSlider.addEventListener('input', (e) => {

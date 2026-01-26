@@ -7,7 +7,12 @@ let queuePlayerState = {
   skipping: false,
   currentIndex: 0,
   articles: [],
-  utterance: null
+  utterance: null,
+  // Progress tracking
+  currentText: '',
+  charIndex: 0,
+  startTime: 0,
+  estimatedDuration: 0
 };
 
 // Start queue playback
@@ -67,6 +72,20 @@ function playCurrentArticle() {
   }
 }
 
+// Restart current article with new settings (for voice/speed changes)
+function restartCurrentArticle() {
+  if (!queuePlayerState.playing || queuePlayerState.articles.length === 0) return;
+
+  queuePlayerState.skipping = true;
+  speechSynthesis.cancel();
+
+  const article = queuePlayerState.articles[queuePlayerState.currentIndex];
+  if (article) {
+    speakArticleContent(article);
+  }
+  queuePlayerState.skipping = false;
+}
+
 // Speak article content
 function speakArticleContent(article) {
   // Strip markdown formatting for cleaner speech
@@ -105,6 +124,8 @@ function speakText(text, onEnd) {
 
   const utterance = new SpeechSynthesisUtterance(text);
   queuePlayerState.utterance = utterance;
+  queuePlayerState.currentText = text;
+  queuePlayerState.charIndex = 0;
 
   // Get voice settings
   const savedVoice = localStorage.getItem('tts-voice');
@@ -118,7 +139,30 @@ function speakText(text, onEnd) {
   utterance.rate = savedRate;
   utterance.pitch = 1.0;
 
+  // Estimate duration: ~150 words/min at 1x, adjusted by rate
+  // Average word length ~5 chars + space = 6 chars
+  const wordCount = text.length / 6;
+  const baseDuration = (wordCount / 150) * 60; // seconds at 1x
+  queuePlayerState.estimatedDuration = baseDuration / savedRate;
+  queuePlayerState.startTime = Date.now();
+
+  // Initialize progress display
+  updateProgress(0, queuePlayerState.estimatedDuration);
+
+  // Track progress via boundary events
+  utterance.onboundary = (e) => {
+    if (e.name === 'word') {
+      queuePlayerState.charIndex = e.charIndex;
+      const progress = e.charIndex / text.length;
+      const elapsed = (Date.now() - queuePlayerState.startTime) / 1000;
+      const remaining = Math.max(0, queuePlayerState.estimatedDuration - elapsed);
+      updateProgress(elapsed, remaining, progress * 100);
+    }
+  };
+
   utterance.onend = () => {
+    // Show completed progress
+    updateProgress(queuePlayerState.estimatedDuration, 0, 100);
     if (onEnd && queuePlayerState.playing) {
       onEnd();
     }
@@ -135,6 +179,123 @@ function speakText(text, onEnd) {
 
   speechSynthesis.speak(utterance);
 }
+
+// Update progress bar UI
+function updateProgress(elapsed, remaining, percent = 0) {
+  const elapsedEl = document.getElementById('queue-time-elapsed');
+  const remainingEl = document.getElementById('queue-time-remaining');
+  const progressBar = document.getElementById('queue-progress-bar');
+
+  if (elapsedEl) elapsedEl.textContent = formatTime(elapsed);
+  if (remainingEl) remainingEl.textContent = '-' + formatTime(remaining);
+  if (progressBar) {
+    progressBar.value = percent;
+    progressBar.disabled = false;
+  }
+}
+
+// Format seconds as m:ss
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+// Seek to position in current article
+function seekToPosition(percent) {
+  if (!queuePlayerState.playing || !queuePlayerState.currentText) return;
+
+  const text = queuePlayerState.currentText;
+  const targetChar = Math.floor((percent / 100) * text.length);
+
+  // Find nearest word boundary (don't cut mid-word)
+  let seekPos = targetChar;
+  while (seekPos > 0 && text[seekPos] !== ' ' && text[seekPos] !== '\n') {
+    seekPos--;
+  }
+
+  // Cancel current speech
+  queuePlayerState.skipping = true;
+  speechSynthesis.cancel();
+
+  // Speak from seek position
+  const remainingText = text.slice(seekPos).trim();
+  if (remainingText.length > 0) {
+    // Update start time to account for skipped portion
+    const skippedRatio = seekPos / text.length;
+    queuePlayerState.startTime = Date.now() - (skippedRatio * queuePlayerState.estimatedDuration * 1000);
+
+    speakTextFromPosition(remainingText, seekPos, text.length);
+  }
+  queuePlayerState.skipping = false;
+}
+
+// Speak text from a specific position (for seeking)
+function speakTextFromPosition(text, startChar, totalLength) {
+  if (!('speechSynthesis' in window)) return;
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  queuePlayerState.utterance = utterance;
+
+  const savedVoice = localStorage.getItem('tts-voice');
+  const savedRate = parseFloat(localStorage.getItem('tts-rate')) || 1.0;
+
+  const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
+  if (savedVoice && voices[parseInt(savedVoice)]) {
+    utterance.voice = voices[parseInt(savedVoice)];
+  }
+
+  utterance.rate = savedRate;
+  utterance.pitch = 1.0;
+
+  utterance.onboundary = (e) => {
+    if (e.name === 'word') {
+      const actualChar = startChar + e.charIndex;
+      queuePlayerState.charIndex = actualChar;
+      const progress = actualChar / totalLength;
+      const elapsed = (Date.now() - queuePlayerState.startTime) / 1000;
+      const remaining = Math.max(0, queuePlayerState.estimatedDuration - elapsed);
+      updateProgress(elapsed, remaining, progress * 100);
+    }
+  };
+
+  utterance.onend = () => {
+    if (queuePlayerState.skipping) return;
+
+    updateProgress(queuePlayerState.estimatedDuration, 0, 100);
+
+    const settings = JSON.parse(localStorage.getItem('sqrl-queue') || '{}').settings || {};
+    if (settings.autoAdvance && queuePlayerState.playing) {
+      setTimeout(() => {
+        queuePlayerState.currentIndex++;
+        playCurrentArticle();
+      }, 1500);
+    }
+  };
+
+  utterance.onerror = (e) => {
+    if (e.error === 'interrupted' || queuePlayerState.skipping) return;
+    console.error('TTS error:', e);
+    stopQueuePlayback();
+  };
+
+  speechSynthesis.speak(utterance);
+}
+
+// Setup progress bar seek listener
+function setupProgressSeek() {
+  const progressBar = document.getElementById('queue-progress-bar');
+  if (progressBar) {
+    progressBar.addEventListener('input', (e) => {
+      if (queuePlayerState.playing && !queuePlayerState.paused) {
+        seekToPosition(parseFloat(e.target.value));
+      }
+    });
+  }
+}
+
+// Initialize seek on DOM ready
+document.addEventListener('DOMContentLoaded', setupProgressSeek);
 
 // Strip markdown for cleaner speech
 function stripMarkdown(md) {
@@ -202,14 +363,28 @@ function stopQueuePlayback() {
 
 // UI helpers
 function showQueuePlayer() {
-  document.getElementById('queue-actions')?.classList.add('hidden');
-  document.getElementById('queue-player')?.classList.remove('hidden');
   updatePlayerControls();
 }
 
 function hideQueuePlayer() {
-  document.getElementById('queue-actions')?.classList.remove('hidden');
-  document.getElementById('queue-player')?.classList.add('hidden');
+  // Reset to initial state - show play, hide pause
+  document.getElementById('queue-play')?.classList.remove('hidden');
+  document.getElementById('queue-pause')?.classList.add('hidden');
+  updateNowPlaying('');
+  resetProgress();
+}
+
+function resetProgress() {
+  const elapsedEl = document.getElementById('queue-time-elapsed');
+  const remainingEl = document.getElementById('queue-time-remaining');
+  const progressBar = document.getElementById('queue-progress-bar');
+
+  if (elapsedEl) elapsedEl.textContent = '0:00';
+  if (remainingEl) remainingEl.textContent = '-0:00';
+  if (progressBar) {
+    progressBar.value = 0;
+    progressBar.disabled = true;
+  }
 }
 
 function updateNowPlaying(text) {
@@ -218,8 +393,8 @@ function updateNowPlaying(text) {
 }
 
 function updatePlayerControls() {
-  const playBtn = document.getElementById('queue-player-play');
-  const pauseBtn = document.getElementById('queue-player-pause');
+  const playBtn = document.getElementById('queue-play');
+  const pauseBtn = document.getElementById('queue-pause');
 
   if (queuePlayerState.paused) {
     playBtn?.classList.remove('hidden');
@@ -242,17 +417,7 @@ function unhighlightAllQueueItems() {
   });
 }
 
-// Setup player event listeners
-function setupQueuePlayerListeners() {
-  document.getElementById('queue-player-back')?.addEventListener('click', goToPreviousArticle);
-  document.getElementById('queue-player-play')?.addEventListener('click', resumeQueuePlayback);
-  document.getElementById('queue-player-pause')?.addEventListener('click', pauseQueuePlayback);
-  document.getElementById('queue-player-forward')?.addEventListener('click', goToNextArticle);
-  document.getElementById('queue-player-stop')?.addEventListener('click', stopQueuePlayback);
-}
-
-// Initialize when DOM ready
-document.addEventListener('DOMContentLoaded', setupQueuePlayerListeners);
+// Event listeners are now set up in app.js
 
 // Stop playback when navigating away
 window.addEventListener('beforeunload', () => {
