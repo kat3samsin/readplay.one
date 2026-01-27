@@ -97,7 +97,7 @@ const UpNextView = {
           const domain = new URL(article.url).hostname.replace('www.', '');
 
           return `
-            <div class="queue-item ${isNow ? 'is-now' : ''}" data-slug="${slug}" data-index="${index}">
+            <div class="queue-item ${isNow ? 'is-now' : ''}" data-slug="${slug}" data-index="${index}" draggable="${queue.length > 1}">
               <div class="queue-handle" title="Drag to reorder">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                   <circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
@@ -105,7 +105,9 @@ const UpNextView = {
                   <circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
                 </svg>
               </div>
-              <span class="queue-position">${index + 1}</span>
+              <div class="queue-position">
+                <img src="https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(article.url)}" alt="" referrerpolicy="no-referrer">
+              </div>
               <div class="queue-info">
                 <a href="/reader.html?slug=${slug}" class="queue-title">${this.escapeHtml(article.title)}</a>
                 <div class="queue-meta">
@@ -151,8 +153,12 @@ const UpNextView = {
   },
 
   attachItemListeners() {
-    // Play buttons
-    document.querySelectorAll('.queue-play-btn').forEach(btn => {
+    const list = document.getElementById('queue-list');
+    if (!list) return;
+
+    const queue = window.readplayState?.getQueue() || [];
+
+    list.querySelectorAll('.queue-play-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -164,8 +170,7 @@ const UpNextView = {
       });
     });
 
-    // Remove buttons
-    document.querySelectorAll('.queue-remove-btn').forEach(btn => {
+    list.querySelectorAll('.queue-remove-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -176,8 +181,14 @@ const UpNextView = {
       });
     });
 
-    // Make items clickable
-    document.querySelectorAll('.queue-item').forEach(item => {
+    let dragSourceIndex = null;
+    const clearDragIndicators = () => {
+      list.querySelectorAll('.queue-item').forEach(el => {
+        el.classList.remove('dragover-before', 'dragover-after');
+      });
+    };
+
+    list.querySelectorAll('.queue-item').forEach(item => {
       item.addEventListener('click', (e) => {
         if (e.target.closest('button') || e.target.closest('a')) return;
         const slug = item.dataset.slug;
@@ -186,9 +197,67 @@ const UpNextView = {
           window.Router?.navigate(`/reader.html?slug=${slug}`);
         }
       });
-    });
 
-    // TODO: Add drag-to-reorder functionality
+      item.addEventListener('dragstart', (e) => {
+        dragSourceIndex = parseInt(item.dataset.index || '0', 10);
+        item.classList.add('dragging');
+        e.dataTransfer?.setData('text/plain', dragSourceIndex.toString());
+        e.dataTransfer?.setDragImage?.(item, 20, 20);
+      });
+
+      item.addEventListener('dragend', () => {
+        item.classList.remove('dragging');
+        clearDragIndicators();
+        dragSourceIndex = null;
+      });
+
+      item.addEventListener('dragover', (e) => {
+        if (dragSourceIndex === null) return;
+        e.preventDefault();
+        clearDragIndicators();
+        const bounds = item.getBoundingClientRect();
+        const offset = e.clientY - bounds.top;
+        const halfway = bounds.height / 2;
+        if (offset < halfway) {
+          item.classList.add('dragover-before');
+        } else {
+          item.classList.add('dragover-after');
+        }
+      });
+
+      item.addEventListener('dragleave', () => {
+        item.classList.remove('dragover-before', 'dragover-after');
+      });
+
+      item.addEventListener('drop', (e) => {
+        if (dragSourceIndex === null) return;
+        e.preventDefault();
+        const targetIndex = parseInt(item.dataset.index || '0', 10);
+        const bounds = item.getBoundingClientRect();
+        const offset = e.clientY - bounds.top;
+        const halfway = bounds.height / 2;
+
+        let insertIndex = targetIndex;
+        if (offset >= halfway) {
+          insertIndex = targetIndex + 1;
+        }
+
+        const queueLength = queue.length;
+        if (insertIndex > queueLength) insertIndex = queueLength;
+
+        let finalIndex = insertIndex;
+        if (dragSourceIndex < finalIndex) finalIndex -= 1;
+
+        finalIndex = Math.max(0, Math.min(queueLength - 1, finalIndex));
+
+        if (finalIndex !== dragSourceIndex) {
+          window.readplayState?.reorderQueue(dragSourceIndex, finalIndex);
+        }
+
+        clearDragIndicators();
+        dragSourceIndex = null;
+      });
+    });
   },
 
   escapeHtml(str) {

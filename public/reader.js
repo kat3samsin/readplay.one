@@ -98,9 +98,8 @@ function setupGlobalPlayerListeners() {
 
   const playBtn = document.getElementById('player-play');
   const pauseBtn = document.getElementById('player-pause');
-  const stopBtn = document.getElementById('player-stop');
-  const prevBtn = document.getElementById('player-prev');
-  const nextBtn = document.getElementById('player-next');
+  const rewindBtn = document.getElementById('player-rewind');
+  const forwardBtn = document.getElementById('player-forward');
   const progressBar = document.getElementById('player-progress-bar');
   const voiceSelect = document.getElementById('player-voice-select');
   const speedSelect = document.getElementById('player-speed-select');
@@ -120,16 +119,13 @@ function setupGlobalPlayerListeners() {
     window.globalPlayer?.pausePlayback();
   });
 
-  stopBtn?.addEventListener('click', () => {
-    window.globalPlayer?.stopPlayback();
+
+  rewindBtn?.addEventListener('click', () => {
+    window.globalPlayer?.seekBySeconds(-15);
   });
 
-  prevBtn?.addEventListener('click', () => {
-    window.globalPlayer?.previousArticle();
-  });
-
-  nextBtn?.addEventListener('click', () => {
-    window.globalPlayer?.nextArticle();
+  forwardBtn?.addEventListener('click', () => {
+    window.globalPlayer?.seekBySeconds(15);
   });
 
   // Progress bar seek

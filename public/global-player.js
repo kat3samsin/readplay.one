@@ -584,6 +584,31 @@ function seekToPercent(percent) {
   seekToSentence(index);
 }
 
+function estimateTotalDurationSeconds() {
+  const WORDS_PER_MINUTE = 180;
+  const totalWords = globalPlayer.sentences.reduce((sum, sentence) => {
+    if (sentence.words?.length) return sum + sentence.words.length;
+    const words = sentence.text ? sentence.text.trim().split(/\s+/).filter(Boolean).length : 0;
+    return sum + words;
+  }, 0);
+
+  if (totalWords === 0) return 0;
+  const baseSeconds = (totalWords / WORDS_PER_MINUTE) * 60;
+  return baseSeconds / getRate();
+}
+
+function seekBySeconds(seconds) {
+  if (!globalPlayer.sentences.length) return;
+  const duration = estimateTotalDurationSeconds();
+  if (!duration) return;
+
+  const total = globalPlayer.sentences.length;
+  const currentFraction = total > 0 ? globalPlayer.currentIndex / total : 0;
+  const targetFraction = Math.min(1, Math.max(0, currentFraction + (seconds / duration)));
+  const targetIndex = Math.floor(targetFraction * total);
+  seekToSentence(targetIndex);
+}
+
 // Get current player status
 function getPlayerStatus() {
   return {
@@ -645,6 +670,7 @@ window.globalPlayer = {
   nextArticle,
   seekToSentence,
   seekToPercent,
+  seekBySeconds,
 
   // Settings
   changeVoice,

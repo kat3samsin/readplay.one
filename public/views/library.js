@@ -96,11 +96,19 @@ const LibraryView = {
               ${status}
             </div>
           </div>
-          <button class="later-item-queue ${inQueue ? 'in-queue' : ''}" data-slug="${article.slug}" title="${inQueue ? 'In queue' : 'Add to Up Next'}">
-            ${inQueue
-              ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>'
-              : '<span class="add-queue-text">Add to Up Next</span>'}
-          </button>
+          <div class="later-item-actions">
+            <button class="later-item-queue ${inQueue ? 'in-queue' : ''}" data-slug="${article.slug}" title="${inQueue ? 'In queue' : 'Add to Up Next'}">
+              ${inQueue
+                ? '<span class="add-queue-text">In queue</span>'
+                : '<span class="add-queue-text">Add to Up Next</span>'}
+            </button>
+            <button class="later-item-delete" data-slug="${article.slug}" title="Delete from library">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="6" y1="6" x2="18" y2="18"/>
+                <line x1="18" y1="6" x2="6" y2="18"/>
+              </svg>
+            </button>
+          </div>
         </a>
       `;
     }).join('');
@@ -123,6 +131,29 @@ const LibraryView = {
         }
         this.render();
         this.updateQueueBadge();
+      });
+    });
+
+    laterList.querySelectorAll('.later-item-delete').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const slug = btn.dataset.slug;
+        if (!slug) return;
+        if (!confirm('Delete this article?')) return;
+
+        try {
+          await fetch(`/api/articles/${slug}`, { method: 'DELETE' });
+          if (window.readplayState?.isInQueue(slug)) {
+            window.readplayState.removeFromQueue(slug);
+          }
+          await this.loadArticles();
+          this.render();
+          this.updateQueueBadge();
+        } catch (err) {
+          alert('Failed to delete article');
+          console.error(err);
+        }
       });
     });
   },

@@ -202,9 +202,8 @@
   function setupPlayerBar() {
     const playBtn = document.getElementById('player-play');
     const pauseBtn = document.getElementById('player-pause');
-    const prevBtn = document.getElementById('player-prev');
-    const nextBtn = document.getElementById('player-next');
-    const stopBtn = document.getElementById('player-stop');
+    const rewindBtn = document.getElementById('player-rewind');
+    const forwardBtn = document.getElementById('player-forward');
     const progressBar = document.getElementById('player-progress-bar');
     const voiceSelect = document.getElementById('player-voice-select');
     const speedSelect = document.getElementById('player-speed-select');
@@ -222,17 +221,14 @@
       window.globalPlayer?.pausePlayback();
     });
 
-    prevBtn?.addEventListener('click', () => {
-      window.globalPlayer?.previousArticle();
+    rewindBtn?.addEventListener('click', () => {
+      window.globalPlayer?.seekBySeconds(-15);
     });
 
-    nextBtn?.addEventListener('click', () => {
-      window.globalPlayer?.nextArticle();
+    forwardBtn?.addEventListener('click', () => {
+      window.globalPlayer?.seekBySeconds(15);
     });
 
-    stopBtn?.addEventListener('click', () => {
-      window.globalPlayer?.stopPlayback();
-    });
 
     progressBar?.addEventListener('input', (e) => {
       window.globalPlayer?.seekToPercent(parseFloat(e.target.value));
@@ -304,8 +300,6 @@
   function setupPlayerListeners() {
     const playBtn = document.getElementById('player-play');
     const pauseBtn = document.getElementById('player-pause');
-    const prevBtn = document.getElementById('player-prev');
-    const nextBtn = document.getElementById('player-next');
     const nowPlaying = document.getElementById('player-now-playing');
     const progressBar = document.getElementById('player-progress-bar');
     const timeElapsed = document.getElementById('player-time-elapsed');
@@ -320,10 +314,6 @@
         pauseBtn?.classList.add('hidden');
       }
 
-      // Update nav buttons
-      const queue = window.readplayState?.getQueue() || [];
-      prevBtn?.toggleAttribute('disabled', queue.length <= 1);
-      nextBtn?.toggleAttribute('disabled', queue.length <= 1);
     });
 
     window.globalPlayer?.on('article-changed', ({ article }) => {

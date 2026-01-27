@@ -31,15 +31,16 @@ const ReaderView = {
           <!-- Right: Reading controls only -->
           <div class="reader-actions">
             <!-- Text Options -->
-            <button id="text-options-toggle" class="reader-action-btn" aria-label="Text options" title="Text options">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>
-              </svg>
-            </button>
-            <div id="text-options-menu" class="reader-popover hidden">
-              <div class="popover-row">
-                <label>Size</label>
-                <div class="popover-controls">
+            <div class="reader-action-wrapper">
+              <button id="text-options-toggle" class="reader-action-btn" aria-label="Text options" title="Text options">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>
+                </svg>
+              </button>
+              <div id="text-options-menu" class="reader-popover hidden">
+                <div class="popover-row">
+                  <label>Size</label>
+                  <div class="popover-controls">
                   <button id="font-size-decrease" class="popover-btn" aria-label="Smaller">A-</button>
                   <span id="font-size-label" class="popover-label">M</span>
                   <button id="font-size-increase" class="popover-btn" aria-label="Larger">A+</button>
@@ -68,6 +69,29 @@ const ReaderView = {
                   <span id="spacing-label" class="popover-label">M</span>
                   <button id="spacing-increase" class="popover-btn" aria-label="Looser">+</button>
                 </div>
+              </div>
+              </div>
+            </div>
+
+            <!-- Theme toggle -->
+            <div class="reader-theme-picker reader-action-wrapper">
+              <button id="reader-theme-toggle" class="reader-action-btn" aria-label="Theme" title="Theme">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <circle cx="12" cy="12" r="4"/>
+                  <line x1="21.17" y1="8" x2="12" y2="8"/>
+                  <line x1="3.95" y1="6.06" x2="8.54" y2="14"/>
+                  <line x1="10.88" y1="21.94" x2="15.46" y2="14"/>
+                </svg>
+              </button>
+              <div id="reader-theme-menu" class="reader-popover theme-menu hidden">
+                <button data-theme="default">Cloud Dancer</button>
+                <button data-theme="claude-code">Claude Code</button>
+                <button data-theme="one-dark">One Dark Pro</button>
+                <button data-theme="dracula">Dracula</button>
+                <button data-theme="github-dark">GitHub Dark</button>
+                <button data-theme="monokai">Monokai</button>
+                <button data-theme="nord">Nord</button>
               </div>
             </div>
 
@@ -133,7 +157,6 @@ const ReaderView = {
                 </svg>
                 <span>Open original</span>
               </button>
-              <div class="overflow-divider"></div>
               <button id="delete-btn" class="overflow-item overflow-danger">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -237,6 +260,7 @@ const ReaderView = {
     await this.loadArticle();
     this.setupEventListeners();
     this.setupReadingOptions();
+    this.setupReaderThemePicker();
     this.setupSidecar();
     this.setupHighlighter();
     this.setupFinishedPrompt();
@@ -819,11 +843,13 @@ const ReaderView = {
     const closeAllMenus = () => {
       textMenu?.classList.add('hidden');
       overflowMenu?.classList.add('hidden');
+      document.getElementById('reader-theme-menu')?.classList.add('hidden');
     };
 
     // Text options popover
     textToggle?.addEventListener('click', (e) => {
       e.stopPropagation();
+      document.getElementById('reader-theme-menu')?.classList.add('hidden');
       overflowMenu?.classList.add('hidden');
       textMenu?.classList.toggle('hidden');
     });
@@ -833,7 +859,9 @@ const ReaderView = {
     // Overflow menu
     overflowBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
+      this.closeSidecar();
       textMenu?.classList.add('hidden');
+      document.getElementById('reader-theme-menu')?.classList.add('hidden');
       overflowMenu?.classList.toggle('hidden');
     });
 
@@ -855,6 +883,64 @@ const ReaderView = {
     document.getElementById('move-folder-btn')?.addEventListener('click', () => {
       this.showFolderPicker();
       closeAllMenus();
+    });
+  },
+
+  setupReaderThemePicker() {
+    const toggle = document.getElementById('reader-theme-toggle');
+    const menu = document.getElementById('reader-theme-menu');
+    if (!toggle || !menu) return;
+
+    const buttons = menu.querySelectorAll('button');
+
+    const setTheme = (theme) => {
+      if (theme === 'default') {
+        document.documentElement.removeAttribute('data-theme');
+      } else {
+        document.documentElement.setAttribute('data-theme', theme);
+      }
+      localStorage.setItem('theme', theme);
+      updateActiveButton();
+    };
+
+    const updateActiveButton = () => {
+      const current = document.documentElement.getAttribute('data-theme') || 'default';
+      buttons.forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme') === current);
+      });
+    };
+
+    const handleToggle = (e) => {
+      e.stopPropagation();
+      document.getElementById('text-options-menu')?.classList.add('hidden');
+      document.getElementById('reader-overflow-menu')?.classList.add('hidden');
+      this.closeSidecar();
+      updateActiveButton();
+      menu.classList.toggle('hidden');
+    };
+
+    const handleOption = (e) => {
+      e.stopPropagation();
+      const theme = e.currentTarget.getAttribute('data-theme');
+      if (theme) setTheme(theme);
+      menu.classList.add('hidden');
+    };
+
+    const handleOutside = (e) => {
+      if (!menu.contains(e.target) && e.target !== toggle) {
+        menu.classList.add('hidden');
+      }
+    };
+
+    toggle.addEventListener('click', handleToggle);
+    buttons.forEach(btn => btn.addEventListener('click', handleOption));
+    document.addEventListener('click', handleOutside);
+    updateActiveButton();
+
+    this.listeners.push(() => {
+      toggle.removeEventListener('click', handleToggle);
+      buttons.forEach(btn => btn.removeEventListener('click', handleOption));
+      document.removeEventListener('click', handleOutside);
     });
   },
 
