@@ -1,4 +1,4 @@
-// SPA Router for sqrl
+// SPA Router for readplay
 // Handles client-side navigation without page reloads
 
 const Router = {
@@ -102,11 +102,19 @@ const Router = {
   init() {
     // Intercept all internal link clicks
     document.addEventListener('click', (e) => {
+      if (e.defaultPrevented) return;
       const link = e.target.closest('a[href]');
       if (!link) return;
 
       const href = link.getAttribute('href');
       if (!href) return;
+
+      // Respect modifier keys / alternate buttons so users can open new tabs/windows
+      const isModifiedClick = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
+      const targetsNewTab = (link.target && link.target !== '_self') || link.hasAttribute('download');
+      if (isModifiedClick || targetsNewTab) {
+        return;
+      }
 
       // Handle internal links
       if (href.startsWith('/') && !href.startsWith('//')) {

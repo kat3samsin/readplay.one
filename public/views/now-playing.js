@@ -4,7 +4,7 @@
 const NowPlayingView = {
   getHTML() {
     // Check if there's an active article
-    const nowSlug = window.sqrlState?.getNowPlaying();
+    const nowSlug = window.readplayState?.getNowPlaying();
 
     if (nowSlug) {
       // Will redirect to reader in init()
@@ -33,7 +33,7 @@ const NowPlayingView = {
   },
 
   async init() {
-    const nowSlug = window.sqrlState?.getNowPlaying();
+    const nowSlug = window.readplayState?.getNowPlaying();
 
     if (nowSlug) {
       // Redirect to reader for the active article

@@ -321,7 +321,7 @@
       }
 
       // Update nav buttons
-      const queue = window.sqrlState?.getQueue() || [];
+      const queue = window.readplayState?.getQueue() || [];
       prevBtn?.toggleAttribute('disabled', queue.length <= 1);
       nextBtn?.toggleAttribute('disabled', queue.length <= 1);
     });

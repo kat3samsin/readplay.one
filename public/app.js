@@ -1,5 +1,5 @@
-// sqrl Focus UI - Now / Up Next Dashboard
-// State is managed by state.js (window.sqrlState)
+// readplay Focus UI - Now / Up Next Dashboard
+// State is managed by state.js (window.readplayState)
 // Player is managed by global-player.js (window.globalPlayer)
 
 let articles = [];
@@ -76,7 +76,7 @@ function render() {
 }
 
 function renderNowCard() {
-  const queue = window.sqrlState?.getQueue() || [];
+  const queue = window.readplayState?.getQueue() || [];
   const nowSlug = queue[0];
 
   if (!nowSlug) {
@@ -181,13 +181,13 @@ function renderNowCard() {
     btn.addEventListener('click', async () => {
       const action = btn.dataset.action;
       if (action === 'archive') {
-        window.sqrlState?.removeFromQueue(nowSlug);
+        window.readplayState?.removeFromQueue(nowSlug);
         await archiveArticle(nowSlug);
         await loadArticles();
         render();
       } else if (action === 'delete') {
         if (confirm('Delete this article?')) {
-          window.sqrlState?.removeFromQueue(nowSlug);
+          window.readplayState?.removeFromQueue(nowSlug);
           await deleteArticle(nowSlug);
           await loadArticles();
           render();
@@ -202,9 +202,9 @@ function renderNowCard() {
 }
 
 function renderUpNextList() {
-  const queue = window.sqrlState?.getQueue() || [];
+  const queue = window.readplayState?.getQueue() || [];
   const upNext = queue.slice(1); // Skip the "Now" item
-  const QUEUE_MAX = window.sqrlState?.QUEUE_MAX || 7;
+  const QUEUE_MAX = window.readplayState?.QUEUE_MAX || 7;
 
   // Update full notice
   if (upNextFull) {
@@ -259,7 +259,7 @@ function renderUpNextList() {
   upNextList.querySelectorAll('.up-next-remove').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      window.sqrlState?.removeFromQueue(btn.dataset.slug);
+      window.readplayState?.removeFromQueue(btn.dataset.slug);
       render();
     });
   });
@@ -274,7 +274,7 @@ function renderUpNextList() {
 function updateQueueTotalTime(upNextArticles) {
   if (!queueTotalTime) return;
 
-  const nowSlug = window.sqrlState?.getNowPlaying();
+  const nowSlug = window.readplayState?.getNowPlaying();
   const nowArticle = nowSlug ? articlesMap.get(nowSlug) : null;
 
   let totalMinutes = 0;
@@ -297,7 +297,7 @@ function updateQueueTotalTime(upNextArticles) {
 }
 
 function updateNavCount() {
-  const queue = window.sqrlState?.getQueue() || [];
+  const queue = window.readplayState?.getQueue() || [];
   if (upNextCount) {
     upNextCount.textContent = queue.length.toString();
     upNextCount.classList.toggle('hidden', queue.length === 0);
@@ -331,7 +331,7 @@ function setupUpNextDragDrop() {
       e.preventDefault();
       const targetIndex = parseInt(item.dataset.index);
       if (draggedIndex !== -1 && draggedIndex !== targetIndex) {
-        window.sqrlState?.reorderQueue(draggedIndex, targetIndex);
+        window.readplayState?.reorderQueue(draggedIndex, targetIndex);
         render();
       }
     });
@@ -347,7 +347,7 @@ function setupEventListeners() {
   });
 
   // Queue state changes
-  window.sqrlState?.on('queue-changed', () => {
+  window.readplayState?.on('queue-changed', () => {
     render();
   });
 
@@ -432,7 +432,7 @@ function setupQueueMenu() {
   document.getElementById('queue-clear')?.addEventListener('click', () => {
     moreMenu?.classList.add('hidden');
     if (confirm('Clear all items from Up Next?')) {
-      window.sqrlState?.clearQueue();
+      window.readplayState?.clearQueue();
       render();
     }
   });
@@ -449,7 +449,7 @@ function setupQueueMenu() {
 }
 
 async function downloadQueueEpub() {
-  const queue = window.sqrlState?.getQueue() || [];
+  const queue = window.readplayState?.getQueue() || [];
   if (queue.length === 0) return;
 
   const btn = document.getElementById('queue-epub');
@@ -490,7 +490,7 @@ async function downloadQueueEpub() {
 }
 
 async function sendQueueToKindle() {
-  const queue = window.sqrlState?.getQueue() || [];
+  const queue = window.readplayState?.getQueue() || [];
   if (queue.length === 0) return;
 
   const btn = document.getElementById('queue-kindle');
@@ -648,7 +648,7 @@ function setupPlayerListeners() {
     }
 
     // Update nav buttons
-    const queue = window.sqrlState?.getQueue() || [];
+    const queue = window.readplayState?.getQueue() || [];
     prevBtn?.toggleAttribute('disabled', queue.length <= 1);
     nextBtn?.toggleAttribute('disabled', queue.length <= 1);
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sqrl-v22';
+const CACHE_NAME = 'readplay-v1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

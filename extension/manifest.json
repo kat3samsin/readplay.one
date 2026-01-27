@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Save to sqrl",
+  "name": "Save to ReadPlay",
   "version": "1.0",
-  "description": "Save articles to your self-hosted sqrl app",
+  "description": "Save articles to your self-hosted ReadPlay app",
   "permissions": ["activeTab", "scripting"],
   "action": {
-    "default_title": "Save to sqrl",
+    "default_title": "Save to ReadPlay",
     "default_icon": {
       "16": "icon16.png",
       "48": "icon48.png",

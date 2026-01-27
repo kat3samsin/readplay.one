@@ -33,7 +33,8 @@ const UpNextView = {
     this.setupEventListeners();
 
     // Listen for queue changes
-    const unsub = window.sqrlState?.on('queue-changed', () => {
+    const unsub = window.readplayState?.on('queue-changed', async () => {
+      await this.loadArticles();
       this.render();
     });
     if (unsub) this.listeners.push(unsub);
@@ -58,8 +59,8 @@ const UpNextView = {
     const container = document.getElementById('upnext-content');
     if (!container) return;
 
-    const queue = window.sqrlState?.getQueue() || [];
-    const nowSlug = window.sqrlState?.getNowPlaying();
+    const queue = window.readplayState?.getQueue() || [];
+    const nowSlug = window.readplayState?.getNowPlaying();
 
     if (queue.length === 0) {
       container.innerHTML = `
@@ -144,7 +145,7 @@ const UpNextView = {
     // Clear queue button
     document.getElementById('clear-queue-btn')?.addEventListener('click', () => {
       if (confirm('Clear the entire queue?')) {
-        window.sqrlState?.clearQueue();
+        window.readplayState?.clearQueue();
       }
     });
   },
@@ -157,7 +158,7 @@ const UpNextView = {
         e.stopPropagation();
         const slug = btn.dataset.slug;
         if (slug) {
-          window.sqrlState?.setNow(slug);
+          window.readplayState?.setNow(slug);
           window.Router?.navigate(`/reader.html?slug=${slug}`);
         }
       });
@@ -170,7 +171,7 @@ const UpNextView = {
         e.stopPropagation();
         const slug = btn.dataset.slug;
         if (slug) {
-          window.sqrlState?.removeFromQueue(slug);
+          window.readplayState?.removeFromQueue(slug);
         }
       });
     });
@@ -181,7 +182,7 @@ const UpNextView = {
         if (e.target.closest('button') || e.target.closest('a')) return;
         const slug = item.dataset.slug;
         if (slug) {
-          window.sqrlState?.setNow(slug);
+          window.readplayState?.setNow(slug);
           window.Router?.navigate(`/reader.html?slug=${slug}`);
         }
       });

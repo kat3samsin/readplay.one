@@ -471,11 +471,11 @@ function getPageData() {
 // UI OVERLAY
 // ============================================
 function showOverlay(message, color) {
-  const existing = document.getElementById('sqrl-overlay');
+  const existing = document.getElementById('readplay-overlay');
   if (existing) existing.remove();
 
   const overlay = document.createElement('div');
-  overlay.id = 'sqrl-overlay';
+  overlay.id = 'readplay-overlay';
   overlay.style.cssText = `
     position: fixed;
     top: 20px;

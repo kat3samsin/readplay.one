@@ -71,10 +71,10 @@ async function init() {
 function setupQueueStatus() {
   const queueStatus = document.getElementById('queue-status');
   const queueStatusText = document.getElementById('queue-status-text');
-  if (!queueStatus || !window.sqrlState) return;
+  if (!queueStatus || !window.readplayState) return;
 
   function updateStatus() {
-    const queue = window.sqrlState.getQueue();
+    const queue = window.readplayState.getQueue();
     const position = queue.indexOf(slug);
 
     if (position === -1) {
@@ -89,7 +89,7 @@ function setupQueueStatus() {
   }
 
   updateStatus();
-  window.sqrlState.on('queue-changed', updateStatus);
+  window.readplayState.on('queue-changed', updateStatus);
 }
 
 // Setup global player bar (same as dashboard)
@@ -213,7 +213,7 @@ function setupGlobalPlayerListeners() {
     }
 
     // Update nav buttons
-    const queue = window.sqrlState?.getQueue() || [];
+    const queue = window.readplayState?.getQueue() || [];
     prevBtn?.toggleAttribute('disabled', queue.length <= 1);
     nextBtn?.toggleAttribute('disabled', queue.length <= 1);
   });
@@ -264,8 +264,8 @@ async function loadArticle() {
   article = await res.json();
 
   // Set this article as "Now" - previous Now (if unfinished) goes back to Later
-  if (window.sqrlState?.setNow) {
-    window.sqrlState.setNow(slug);
+  if (window.readplayState?.setNow) {
+    window.readplayState.setNow(slug);
   }
 
   renderArticle();
@@ -1196,16 +1196,16 @@ function setupFinishedPrompt() {
     finishedPromptDismissed = true;
 
     // If in queue, remove from queue and check for next item
-    if (window.sqrlState?.isInQueue(slug)) {
-      const queue = window.sqrlState.getQueue();
+    if (window.readplayState?.isInQueue(slug)) {
+      const queue = window.readplayState.getQueue();
       const position = queue.indexOf(slug);
 
       // Remove this article from queue
-      window.sqrlState.removeFromQueue(slug);
+      window.readplayState.removeFromQueue(slug);
 
       // If this was first in queue, show "What's next" with next article
       if (position === 0) {
-        const newQueue = window.sqrlState.getQueue();
+        const newQueue = window.readplayState.getQueue();
         if (newQueue.length > 0) {
           showWhatsNext(newQueue[0]);
           return;

@@ -42,8 +42,8 @@ const LibraryView = {
     const laterList = document.getElementById('later-list');
     if (!laterList) return;
 
-    const queue = window.sqrlState?.getQueue() || [];
-    const highlightedSlugs = window.sqrlState?.getAllHighlightedSlugs() || [];
+    const queue = window.readplayState?.getQueue() || [];
+    const highlightedSlugs = window.readplayState?.getAllHighlightedSlugs() || [];
 
     // Later = all unread articles NOT in queue
     // Also show finished articles (read: true) with subtle label
@@ -112,10 +112,10 @@ const LibraryView = {
         e.stopPropagation();
         const slug = btn.dataset.slug;
 
-        if (window.sqrlState?.isInQueue(slug)) {
-          window.sqrlState.removeFromQueue(slug);
+        if (window.readplayState?.isInQueue(slug)) {
+          window.readplayState.removeFromQueue(slug);
         } else {
-          const result = window.sqrlState?.addToQueue(slug);
+          const result = window.readplayState?.addToQueue(slug);
           if (result && !result.success && result.reason === 'queue-full') {
             alert('Queue is full (7 items max). Remove an item first.');
             return;
@@ -135,7 +135,7 @@ const LibraryView = {
     });
 
     // Listen for queue changes
-    const unsub = window.sqrlState?.on('queue-changed', () => {
+    const unsub = window.readplayState?.on('queue-changed', () => {
       this.render();
       this.updateQueueBadge();
     });
@@ -144,7 +144,7 @@ const LibraryView = {
 
   updateQueueBadge() {
     const badge = document.getElementById('up-next-count');
-    const queue = window.sqrlState?.getQueue() || [];
+    const queue = window.readplayState?.getQueue() || [];
     if (badge) {
       if (queue.length > 0) {
         badge.textContent = queue.length;

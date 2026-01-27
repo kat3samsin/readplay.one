@@ -62,7 +62,7 @@ export async function generateDigestEpub(
 
   const options = {
     title: `Reading Digest - ${today}`,
-    author: 'sqrl',
+    author: 'ReadPlay',
     css: epubCss,
     tocTitle: 'Articles',
     numberChaptersInTOC: false,

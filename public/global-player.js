@@ -1,8 +1,8 @@
-// Global TTS Player for sqrl
+// Global TTS Player for readplay
 // Unified player that handles both single article and queue playback
 // Uses BroadcastChannel to sync across tabs
 
-const CHANNEL_NAME = 'sqrl-player-sync';
+const CHANNEL_NAME = 'readplay-player-sync';
 
 // Player state
 const globalPlayer = {
@@ -294,12 +294,12 @@ function detachDOM() {
 
 // Start queue playback
 async function playQueue() {
-  if (!window.sqrlState) {
+  if (!window.readplayState) {
     emitPlayerEvent('error', { message: 'State not initialized' });
     return;
   }
 
-  const queue = window.sqrlState.getQueue();
+  const queue = window.readplayState.getQueue();
   if (queue.length === 0) {
     emitPlayerEvent('error', { message: 'Queue is empty' });
     return;
@@ -336,7 +336,7 @@ async function playQueueItem(slug) {
     emitPlayerEvent('article-changed', { article, slug });
 
     // Announce title if enabled
-    const settings = window.sqrlState?.getSettings() || {};
+    const settings = window.readplayState?.getSettings() || {};
     if (settings.announceTitle && globalPlayer.playedHistory.length > 0) {
       announceTitle(article.title, () => speakCurrentSentence());
     } else {
@@ -463,9 +463,9 @@ function handlePlaybackComplete() {
 
 // Advance to next article in queue
 function advanceQueuePlayback() {
-  if (!window.sqrlState) return;
+  if (!window.readplayState) return;
 
-  const settings = window.sqrlState.getSettings() || {};
+  const settings = window.readplayState.getSettings() || {};
 
   // Add current to history
   if (globalPlayer.currentSlug) {
@@ -473,7 +473,7 @@ function advanceQueuePlayback() {
   }
 
   // Advance the queue
-  const result = window.sqrlState.advanceQueue();
+  const result = window.readplayState.advanceQueue();
 
   if (result.success && result.next) {
     if (settings.autoAdvance) {
@@ -504,7 +504,7 @@ async function previousArticle() {
 
   // Re-insert current at front of queue
   if (globalPlayer.currentSlug) {
-    window.sqrlState?.previousInQueue(globalPlayer.currentSlug);
+    window.readplayState?.previousInQueue(globalPlayer.currentSlug);
   }
 
   await playQueueItem(previousSlug);

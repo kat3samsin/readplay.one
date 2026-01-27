@@ -17,7 +17,7 @@ let queuePlayerState = {
 
 // Start queue playback
 async function startQueuePlayback() {
-  const queueSlugs = JSON.parse(localStorage.getItem('sqrl-queue') || '{}').items || [];
+  const queueSlugs = JSON.parse(localStorage.getItem('readplay-queue') || '{}').items || [];
   if (queueSlugs.length === 0) return;
 
   // Fetch all article content
@@ -56,7 +56,7 @@ function playCurrentArticle() {
   }
 
   const article = articles[currentIndex];
-  const settings = JSON.parse(localStorage.getItem('sqrl-queue') || '{}').settings || {};
+  const settings = JSON.parse(localStorage.getItem('readplay-queue') || '{}').settings || {};
 
   // Update UI
   updateNowPlaying(article.title);
@@ -98,7 +98,7 @@ function speakArticleContent(article) {
       return;
     }
 
-    const settings = JSON.parse(localStorage.getItem('sqrl-queue') || '{}').settings || {};
+    const settings = JSON.parse(localStorage.getItem('readplay-queue') || '{}').settings || {};
 
     if (settings.autoAdvance && queuePlayerState.playing) {
       // Brief pause then next article
@@ -264,7 +264,7 @@ function speakTextFromPosition(text, startChar, totalLength) {
 
     updateProgress(queuePlayerState.estimatedDuration, 0, 100);
 
-    const settings = JSON.parse(localStorage.getItem('sqrl-queue') || '{}').settings || {};
+    const settings = JSON.parse(localStorage.getItem('readplay-queue') || '{}').settings || {};
     if (settings.autoAdvance && queuePlayerState.playing) {
       setTimeout(() => {
         queuePlayerState.currentIndex++;

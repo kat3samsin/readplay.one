@@ -45,7 +45,7 @@ app.use('/', pageRoutes);
 async function start(): Promise<void> {
   await ensureFolders();
   app.listen(PORT, () => {
-    console.log(`sqrl running at http://localhost:${PORT}`);
+    console.log(`ReadPlay running at http://localhost:${PORT}`);
   });
 }
 

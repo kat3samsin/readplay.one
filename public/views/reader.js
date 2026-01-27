@@ -277,8 +277,8 @@ const ReaderView = {
     this.article = await res.json();
 
     // Set this article as "Now"
-    if (window.sqrlState?.setNow) {
-      window.sqrlState.setNow(this.slug);
+    if (window.readplayState?.setNow) {
+      window.readplayState.setNow(this.slug);
     }
 
     this.renderArticle();
@@ -946,13 +946,13 @@ const ReaderView = {
       this.hideFinishedPrompt();
       this.finishedPromptDismissed = true;
 
-      if (window.sqrlState?.isInQueue(this.slug)) {
-        const queue = window.sqrlState.getQueue();
+      if (window.readplayState?.isInQueue(this.slug)) {
+        const queue = window.readplayState.getQueue();
         const position = queue.indexOf(this.slug);
-        window.sqrlState.removeFromQueue(this.slug);
+        window.readplayState.removeFromQueue(this.slug);
 
         if (position === 0) {
-          const newQueue = window.sqrlState.getQueue();
+          const newQueue = window.readplayState.getQueue();
           if (newQueue.length > 0) {
             this.showWhatsNext(newQueue[0]);
             return;
@@ -1101,7 +1101,7 @@ const ReaderView = {
 
     // Update Up Next badge
     this.updateUpNextBadge();
-    const unsub = window.sqrlState?.on('queue-changed', () => {
+    const unsub = window.readplayState?.on('queue-changed', () => {
       this.updateUpNextBadge();
       if (this.activeSidecarPanel === 'upnext') {
         this.renderUpNextList();
@@ -1212,7 +1212,7 @@ const ReaderView = {
 
   updateUpNextBadge() {
     const badge = document.getElementById('upnext-count');
-    const queue = window.sqrlState?.getQueue() || [];
+    const queue = window.readplayState?.getQueue() || [];
     // Show count minus current article (up next, not now)
     const upNextCount = Math.max(0, queue.length - 1);
     if (badge) {
@@ -1224,7 +1224,7 @@ const ReaderView = {
     const container = document.getElementById('upnext-list');
     if (!container) return;
 
-    const queue = window.sqrlState?.getQueue() || [];
+    const queue = window.readplayState?.getQueue() || [];
     const currentIndex = queue.indexOf(this.slug);
 
     if (queue.length <= 1) {

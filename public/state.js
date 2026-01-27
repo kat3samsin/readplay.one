@@ -1,14 +1,14 @@
-// Centralized State Management for sqrl
+// Centralized State Management for readplay
 // Handles queue, player state, highlights with cross-tab sync via BroadcastChannel
 
 // Guard against multiple loads
-if (window.sqrlState) {
+if (window.readplayState) {
   console.log('state.js already loaded');
 } else {
 
-const STORAGE_KEY = 'sqrl-state';
+const STORAGE_KEY = 'readplay-state';
 const QUEUE_MAX = 7;
-const CHANNEL_NAME = 'sqrl-state-sync';
+const CHANNEL_NAME = 'readplay-state-sync';
 
 // Broadcast channel for cross-tab sync
 let broadcastChannel = null;
@@ -17,7 +17,7 @@ if (typeof BroadcastChannel !== 'undefined') {
 }
 
 // State shape
-const sqrlState = {
+const readplayState = {
   queue: [],              // max 7 slugs
   playerState: 'idle',    // idle | playing | paused
   currentSlug: null,      // queue[0] when playing
@@ -35,8 +35,8 @@ function initState() {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
       const data = JSON.parse(stored);
-      sqrlState.queue = Array.isArray(data.queue) ? data.queue.slice(0, QUEUE_MAX) : [];
-      sqrlState.settings = { ...sqrlState.settings, ...data.settings };
+      readplayState.queue = Array.isArray(data.queue) ? data.queue.slice(0, QUEUE_MAX) : [];
+      readplayState.settings = { ...readplayState.settings, ...data.settings };
     }
   } catch (e) {
     console.error('Failed to load state:', e);
@@ -53,8 +53,8 @@ function initState() {
 // Save state to localStorage
 function saveState() {
   const data = {
-    queue: sqrlState.queue,
-    settings: sqrlState.settings
+    queue: readplayState.queue,
+    settings: readplayState.settings
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
@@ -72,17 +72,17 @@ function handleBroadcast(message) {
 
   switch (action) {
     case 'queue-updated':
-      sqrlState.queue = payload.queue;
-      emitEvent('queue-changed', { queue: sqrlState.queue });
+      readplayState.queue = payload.queue;
+      emitEvent('queue-changed', { queue: readplayState.queue });
       break;
     case 'player-state-changed':
-      sqrlState.playerState = payload.state;
-      sqrlState.currentSlug = payload.currentSlug;
-      emitEvent('player-changed', { state: sqrlState.playerState, currentSlug: sqrlState.currentSlug });
+      readplayState.playerState = payload.state;
+      readplayState.currentSlug = payload.currentSlug;
+      emitEvent('player-changed', { state: readplayState.playerState, currentSlug: readplayState.currentSlug });
       break;
     case 'settings-updated':
-      sqrlState.settings = { ...sqrlState.settings, ...payload };
-      emitEvent('settings-changed', { settings: sqrlState.settings });
+      readplayState.settings = { ...readplayState.settings, ...payload };
+      emitEvent('settings-changed', { settings: readplayState.settings });
       break;
   }
 }
@@ -106,97 +106,97 @@ function emitEvent(event, data) {
 
 // Queue operations
 function getQueue() {
-  return [...sqrlState.queue];
+  return [...readplayState.queue];
 }
 
 function getNowPlaying() {
-  return sqrlState.queue[0] || null;
+  return readplayState.queue[0] || null;
 }
 
 function getUpNext() {
-  return sqrlState.queue.slice(1);
+  return readplayState.queue.slice(1);
 }
 
 function addToQueue(slug) {
-  if (sqrlState.queue.includes(slug)) {
+  if (readplayState.queue.includes(slug)) {
     return { success: false, reason: 'already-in-queue' };
   }
-  if (sqrlState.queue.length >= QUEUE_MAX) {
+  if (readplayState.queue.length >= QUEUE_MAX) {
     return { success: false, reason: 'queue-full' };
   }
 
-  sqrlState.queue.push(slug);
+  readplayState.queue.push(slug);
   saveState();
-  broadcast('queue-updated', { queue: sqrlState.queue });
-  emitEvent('queue-changed', { queue: sqrlState.queue, added: slug });
+  broadcast('queue-updated', { queue: readplayState.queue });
+  emitEvent('queue-changed', { queue: readplayState.queue, added: slug });
   return { success: true };
 }
 
 function removeFromQueue(slug) {
-  const index = sqrlState.queue.indexOf(slug);
+  const index = readplayState.queue.indexOf(slug);
   if (index === -1) {
     return { success: false, reason: 'not-in-queue' };
   }
 
-  sqrlState.queue.splice(index, 1);
+  readplayState.queue.splice(index, 1);
   saveState();
-  broadcast('queue-updated', { queue: sqrlState.queue });
-  emitEvent('queue-changed', { queue: sqrlState.queue, removed: slug });
+  broadcast('queue-updated', { queue: readplayState.queue });
+  emitEvent('queue-changed', { queue: readplayState.queue, removed: slug });
   return { success: true };
 }
 
 function reorderQueue(fromIndex, toIndex) {
-  if (fromIndex < 0 || fromIndex >= sqrlState.queue.length ||
-      toIndex < 0 || toIndex >= sqrlState.queue.length) {
+  if (fromIndex < 0 || fromIndex >= readplayState.queue.length ||
+      toIndex < 0 || toIndex >= readplayState.queue.length) {
     return { success: false, reason: 'invalid-index' };
   }
 
-  const [item] = sqrlState.queue.splice(fromIndex, 1);
-  sqrlState.queue.splice(toIndex, 0, item);
+  const [item] = readplayState.queue.splice(fromIndex, 1);
+  readplayState.queue.splice(toIndex, 0, item);
   saveState();
-  broadcast('queue-updated', { queue: sqrlState.queue });
-  emitEvent('queue-changed', { queue: sqrlState.queue, reordered: true });
+  broadcast('queue-updated', { queue: readplayState.queue });
+  emitEvent('queue-changed', { queue: readplayState.queue, reordered: true });
   return { success: true };
 }
 
 function clearQueue() {
-  sqrlState.queue = [];
+  readplayState.queue = [];
   saveState();
-  broadcast('queue-updated', { queue: sqrlState.queue });
-  emitEvent('queue-changed', { queue: sqrlState.queue, cleared: true });
+  broadcast('queue-updated', { queue: readplayState.queue });
+  emitEvent('queue-changed', { queue: readplayState.queue, cleared: true });
 }
 
 function isInQueue(slug) {
-  return sqrlState.queue.includes(slug);
+  return readplayState.queue.includes(slug);
 }
 
 function getQueuePosition(slug) {
-  return sqrlState.queue.indexOf(slug);
+  return readplayState.queue.indexOf(slug);
 }
 
 // Player state operations
 function setPlayerState(state, currentSlug = null) {
-  sqrlState.playerState = state;
-  sqrlState.currentSlug = currentSlug;
+  readplayState.playerState = state;
+  readplayState.currentSlug = currentSlug;
   broadcast('player-state-changed', { state, currentSlug });
   emitEvent('player-changed', { state, currentSlug });
 }
 
 function getPlayerState() {
   return {
-    state: sqrlState.playerState,
-    currentSlug: sqrlState.currentSlug
+    state: readplayState.playerState,
+    currentSlug: readplayState.currentSlug
   };
 }
 
 // Advance to next in queue (when current article is finished)
 function advanceQueue() {
-  if (sqrlState.queue.length > 0) {
-    const finished = sqrlState.queue.shift();
+  if (readplayState.queue.length > 0) {
+    const finished = readplayState.queue.shift();
     saveState();
-    broadcast('queue-updated', { queue: sqrlState.queue });
-    emitEvent('queue-changed', { queue: sqrlState.queue, advanced: finished });
-    return { success: true, finished, next: sqrlState.queue[0] || null };
+    broadcast('queue-updated', { queue: readplayState.queue });
+    emitEvent('queue-changed', { queue: readplayState.queue, advanced: finished });
+    return { success: true, finished, next: readplayState.queue[0] || null };
   }
   return { success: false, reason: 'queue-empty' };
 }
@@ -208,7 +208,7 @@ function advanceQueue() {
 // - Previous Now (if unfinished) is removed from queue (returns to Later)
 function setNow(slug, options = {}) {
   const { preservePreviousNow = false } = options;
-  const currentNow = sqrlState.queue[0];
+  const currentNow = readplayState.queue[0];
 
   // Already Now? Do nothing
   if (currentNow === slug) {
@@ -216,32 +216,32 @@ function setNow(slug, options = {}) {
   }
 
   // Check if slug is in the queue
-  const existingIndex = sqrlState.queue.indexOf(slug);
+  const existingIndex = readplayState.queue.indexOf(slug);
 
   if (existingIndex > 0) {
     // Slug is in Up Next - remove it from current position
-    sqrlState.queue.splice(existingIndex, 1);
+    readplayState.queue.splice(existingIndex, 1);
   }
 
   // Handle previous Now
   let previousNow = null;
   if (currentNow && !preservePreviousNow) {
     // Remove previous Now (it goes back to Later)
-    previousNow = sqrlState.queue.shift();
+    previousNow = readplayState.queue.shift();
   }
 
   // Insert new slug at front
-  sqrlState.queue.unshift(slug);
+  readplayState.queue.unshift(slug);
 
   // Enforce max queue size
-  while (sqrlState.queue.length > QUEUE_MAX) {
-    sqrlState.queue.pop();
+  while (readplayState.queue.length > QUEUE_MAX) {
+    readplayState.queue.pop();
   }
 
   saveState();
-  broadcast('queue-updated', { queue: sqrlState.queue });
+  broadcast('queue-updated', { queue: readplayState.queue });
   emitEvent('queue-changed', {
-    queue: sqrlState.queue,
+    queue: readplayState.queue,
     nowChanged: true,
     newNow: slug,
     previousNow
@@ -253,26 +253,26 @@ function setNow(slug, options = {}) {
 // Go back in queue (re-insert at front)
 function previousInQueue(slug) {
   // Insert the previous slug back at the front
-  sqrlState.queue.unshift(slug);
-  if (sqrlState.queue.length > QUEUE_MAX) {
-    sqrlState.queue.pop();
+  readplayState.queue.unshift(slug);
+  if (readplayState.queue.length > QUEUE_MAX) {
+    readplayState.queue.pop();
   }
   saveState();
-  broadcast('queue-updated', { queue: sqrlState.queue });
-  emitEvent('queue-changed', { queue: sqrlState.queue });
+  broadcast('queue-updated', { queue: readplayState.queue });
+  emitEvent('queue-changed', { queue: readplayState.queue });
   return { success: true };
 }
 
 // Settings operations
 function updateSettings(updates) {
-  sqrlState.settings = { ...sqrlState.settings, ...updates };
+  readplayState.settings = { ...readplayState.settings, ...updates };
   saveState();
   broadcast('settings-updated', updates);
-  emitEvent('settings-changed', { settings: sqrlState.settings });
+  emitEvent('settings-changed', { settings: readplayState.settings });
 }
 
 function getSettings() {
-  return { ...sqrlState.settings };
+  return { ...readplayState.settings };
 }
 
 // Highlights operations (stored per-article in localStorage)
@@ -325,7 +325,7 @@ function getAllHighlightedSlugs() {
 initState();
 
 // Export the API
-window.sqrlState = {
+window.readplayState = {
   // Queue
   getQueue,
   getNowPlaying,
