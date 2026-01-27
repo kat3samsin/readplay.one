@@ -1568,14 +1568,17 @@ a:hover {
 .tts-word {
   transition: background-color 0.1s ease, color 0.1s ease;
   border-radius: 0.15em;
+  text-decoration: none;
 }
 
 .tts-word.tts-speaking {
   background: none;
   color: var(--color-accent);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.15em;
   text-decoration-color: var(--color-accent);
+  text-underline-offset: 0.15em;
+  text-decoration-skip-ink: none;
 }
 
 [data-theme="default"] .tts-word.tts-speaking {
@@ -2732,6 +2735,45 @@ a:hover {
   padding-bottom: 100px; /* Account for fixed player bar */
   max-width: 800px;
   margin: 0 auto;
+  overflow: visible;
+}
+
+.now-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.focus-view-header {
+  position: sticky;
+  top: 0;
+  background: var(--color-bg);
+  z-index: 75;
+  padding: 0.75rem 0 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.focus-view-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.25rem;
+}
+
+.focus-view-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.focus-view-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
 }
 
 /* Focus Nav */
@@ -3947,14 +3989,6 @@ body.view-reader .nav-count {
 }
 
 /* Fade header slightly when scrolled */
-.reader-view .reader-header.scrolled {
-  opacity: 0.7;
-}
-
-.reader-view .reader-header:hover {
-  opacity: 1;
-}
-
 .reader-view .back-link {
   color: var(--color-text-secondary);
   text-decoration: none;
@@ -4342,7 +4376,7 @@ body.view-reader .nav-count {
 
 /* Unified Sidecar Zone - overlay, not layout */
 .reader-view .reader-sidecar {
-  width: 400px;
+  width: 300px;
   background: var(--color-bg);
   position: fixed;
   right: 1rem;
@@ -4710,7 +4744,7 @@ body.view-reader .nav-count {
 /* Reader responsive */
 @media (max-width: 1024px) {
   .reader-view .reader-sidecar {
-    width: 320px;
+    width: 300px;
   }
 
   /* Remove viewport-center offset on smaller screens */

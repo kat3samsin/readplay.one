@@ -23,7 +23,10 @@ const globalPlayer = {
   playedHistory: [],
 
   // DOM attachment for highlighting in reader
-  domAttached: false
+  domAttached: false,
+  boundaryEventsSeen: false,
+  wordFallbackTimer: null,
+  fallbackWordIndex: 0
 };
 
 // Broadcast channel for cross-tab sync
@@ -224,6 +227,66 @@ function wrapSentencesInDOM(sentences, contentEl) {
   });
 }
 
+function findWordForChar(sentence, charIndex) {
+  if (!sentence?.words?.length) return null;
+  const clampedIndex = Math.max(0, Math.min(charIndex ?? 0, sentence.text.length - 1));
+  const direct = sentence.words.find(w =>
+    clampedIndex >= w.charOffset && clampedIndex < w.charOffset + w.text.length
+  );
+  if (direct) return direct;
+  // Some voices fire boundary events at punctuation/end of sentence – fall back to last word
+  return clampedIndex >= sentence.text.length
+    ? sentence.words[sentence.words.length - 1]
+    : null;
+}
+
+function setActiveWord(wordId) {
+  document.querySelectorAll('.tts-word.tts-speaking').forEach(el => {
+    el.classList.remove('tts-speaking');
+  });
+
+  if (!wordId) return;
+  const el = document.getElementById(wordId);
+  if (el) el.classList.add('tts-speaking');
+}
+
+function clearWordFallbackTimer() {
+  if (globalPlayer.wordFallbackTimer) {
+    clearInterval(globalPlayer.wordFallbackTimer);
+    globalPlayer.wordFallbackTimer = null;
+  }
+}
+
+function startWordFallbackTimer(sentence) {
+  clearWordFallbackTimer();
+  if (!sentence?.words?.length) return;
+
+  globalPlayer.fallbackWordIndex = 0;
+  const wordsPerMinute = 180;
+  const interval = Math.max(80, (60 / wordsPerMinute / getRate()) * 1000);
+
+  globalPlayer.wordFallbackTimer = setInterval(() => {
+    if (globalPlayer.boundaryEventsSeen) {
+      clearWordFallbackTimer();
+      return;
+    }
+
+    if (globalPlayer.state !== 'playing') {
+      return;
+    }
+
+    const word = sentence.words[globalPlayer.fallbackWordIndex++];
+    if (!word) {
+      clearWordFallbackTimer();
+      return;
+    }
+
+    if (globalPlayer.domAttached) {
+      setActiveWord(word.id);
+    }
+  }, interval);
+}
+
 // Start playback of a single article from DOM
 function playSingleArticle(contentEl, slug, startIndex = 0) {
   stopPlaybackInternal(false);
@@ -386,16 +449,20 @@ function speakCurrentSentence() {
   const voice = getVoice();
   if (voice) globalPlayer.utterance.voice = voice;
   globalPlayer.utterance.rate = getRate();
+  globalPlayer.boundaryEventsSeen = false;
+  startWordFallbackTimer(sentence);
 
   // Word-by-word highlighting
   globalPlayer.utterance.onboundary = (event) => {
-    if (event.name === 'word') {
-      // Find current word
-      const word = sentence.words.find(w =>
-        event.charIndex >= w.charOffset && event.charIndex < w.charOffset + w.text.length
-      );
+    const isWordBoundary = !event.name || event.name === 'word';
+    if (isWordBoundary) {
+      if (!globalPlayer.boundaryEventsSeen) {
+        globalPlayer.boundaryEventsSeen = true;
+        clearWordFallbackTimer();
+      }
 
-      // Emit word event for reader to handle highlighting
+      const word = findWordForChar(sentence, event.charIndex);
+
       emitPlayerEvent('word', {
         sentenceIndex: globalPlayer.currentIndex,
         sentenceId: sentence.id,
@@ -403,16 +470,8 @@ function speakCurrentSentence() {
         charIndex: event.charIndex
       });
 
-      // Handle highlighting if DOM is attached (single mode or reader synced)
       if (globalPlayer.domAttached) {
-        document.querySelectorAll('.tts-word.tts-speaking').forEach(el => {
-          el.classList.remove('tts-speaking');
-        });
-
-        if (word) {
-          const wordEl = document.getElementById(word.id);
-          if (wordEl) wordEl.classList.add('tts-speaking');
-        }
+        setActiveWord(word?.id);
       }
     }
 
@@ -425,10 +484,9 @@ function speakCurrentSentence() {
   globalPlayer.utterance.onend = () => {
     // Clear word highlight
     if (globalPlayer.domAttached) {
-      document.querySelectorAll('.tts-word.tts-speaking').forEach(el => {
-        el.classList.remove('tts-speaking');
-      });
+      setActiveWord(null);
     }
+    clearWordFallbackTimer();
 
     globalPlayer.currentIndex++;
     emitPlayerEvent('sentence-end', { sentenceIndex: globalPlayer.currentIndex - 1 });
@@ -442,6 +500,7 @@ function speakCurrentSentence() {
     if (e.error === 'interrupted' || e.error === 'canceled') return;
     console.error('TTS error:', e.error);
     emitPlayerEvent('error', { message: `Speech error: ${e.error}` });
+    clearWordFallbackTimer();
     stopPlayback();
   };
 
@@ -541,9 +600,8 @@ function stopPlaybackInternal(broadcast = true) {
   speechSynthesis.cancel();
 
   // Clear highlights
-  document.querySelectorAll('.tts-speaking, .tts-word, .tts-sentence').forEach(el => {
-    el.classList.remove('tts-speaking');
-  });
+  setActiveWord(null);
+  clearWordFallbackTimer();
 
   globalPlayer.state = 'stopped';
   globalPlayer.mode = 'idle';
