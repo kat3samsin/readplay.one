@@ -26,6 +26,7 @@ export interface ArticleMeta {
   read: boolean;
   word_count: number;
   progress?: Progress;
+  lastAccessed?: string;  // ISO date string for decay tracking
 }
 
 export interface SaveResult {

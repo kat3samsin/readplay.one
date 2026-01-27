@@ -79,7 +79,8 @@ export async function listArticles(folder: string | null = null): Promise<Articl
           saved: data.saved as string,
           read: data.read as boolean,
           word_count: data.word_count as number,
-          progress: data.progress as Progress | undefined
+          progress: data.progress as Progress | undefined,
+          lastAccessed: (data.lastAccessed as string) || undefined
         });
       }
     } catch {
@@ -111,6 +112,7 @@ export async function getArticle(slug: string): Promise<(ArticleMeta & { content
         read: data.read as boolean,
         word_count: data.word_count as number,
         progress: data.progress as Progress | undefined,
+        lastAccessed: (data.lastAccessed as string) || undefined,
         content: body
       };
     } catch {
@@ -125,6 +127,7 @@ interface ArticleUpdates {
   folder?: string;
   read?: boolean;
   progress?: Partial<Progress>;
+  lastAccessed?: string;
 }
 
 export async function updateArticle(slug: string, updates: ArticleUpdates): Promise<UpdateResult | null> {
@@ -144,6 +147,9 @@ export async function updateArticle(slug: string, updates: ArticleUpdates): Prom
     } as Progress;
   }
 
+  // Determine lastAccessed value
+  const lastAccessed = updates.lastAccessed || article.lastAccessed;
+
   const frontmatter: Record<string, unknown> = {
     title: article.title,
     url: article.url,
@@ -158,6 +164,11 @@ export async function updateArticle(slug: string, updates: ArticleUpdates): Prom
   // Only include progress if it exists
   if (mergedProgress) {
     frontmatter.progress = mergedProgress;
+  }
+
+  // Only include lastAccessed if it exists
+  if (lastAccessed) {
+    frontmatter.lastAccessed = lastAccessed;
   }
 
   const content = matter.stringify(article.content, frontmatter);
