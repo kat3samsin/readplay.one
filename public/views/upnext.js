@@ -75,9 +75,23 @@ const UpNextView = {
               <circle cx="4" cy="18" r="1.5" fill="currentColor"/>
             </svg>
           </div>
-          <h3>Queue is empty</h3>
-          <p>Add articles from your Library to build your reading queue</p>
+          <h3>Your reading queue is empty</h3>
+          <div class="queue-steps">
+            <div class="step">
+              <span class="step-num">1</span>
+              <span class="step-text">Save articles with "Add Link"</span>
+            </div>
+            <div class="step">
+              <span class="step-num">2</span>
+              <span class="step-text">Add them to your queue from Library</span>
+            </div>
+            <div class="step">
+              <span class="step-num">3</span>
+              <span class="step-text">Read or listen with TTS</span>
+            </div>
+          </div>
           <a href="/library" class="empty-btn primary">Browse Library</a>
+          <p class="queue-limit-note">Queue limit: 7 items (forces curation)</p>
         </div>
       `;
       return;

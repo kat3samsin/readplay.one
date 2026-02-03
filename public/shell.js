@@ -305,6 +305,45 @@
     const timeElapsed = document.getElementById('player-time-elapsed');
     const timeRemaining = document.getElementById('player-time-remaining');
 
+    // Sync player bar with current state on load
+    function syncPlayerBar() {
+      const status = window.globalPlayer?.getPlayerStatus();
+      if (!status) return;
+
+      // Sync play/pause buttons
+      if (status.state === 'playing') {
+        playBtn?.classList.add('hidden');
+        pauseBtn?.classList.remove('hidden');
+      } else {
+        playBtn?.classList.remove('hidden');
+        pauseBtn?.classList.add('hidden');
+      }
+
+      // Sync now playing text
+      if (nowPlaying) {
+        if (status.article?.title) {
+          nowPlaying.textContent = status.article.title;
+        } else if (status.slug) {
+          nowPlaying.textContent = 'Loading...';
+        } else {
+          nowPlaying.textContent = 'Not playing';
+        }
+      }
+
+      // Sync progress
+      if (progressBar && status.progress !== undefined) {
+        progressBar.value = status.progress;
+      }
+    }
+
+    // Initial sync
+    syncPlayerBar();
+
+    // Re-sync when voices are ready (player might have loaded before voices)
+    window.globalPlayer?.on('voices-ready', () => {
+      syncPlayerBar();
+    });
+
     window.globalPlayer?.on('state-changed', ({ state, slug, mode }) => {
       if (state === 'playing') {
         playBtn?.classList.add('hidden');
